@@ -1,0 +1,272 @@
+package com.artspirationbyaqsa.controller;
+
+import com.artspirationbyaqsa.model.BookingRequest;
+import com.artspirationbyaqsa.model.Order;
+import com.artspirationbyaqsa.model.Product;
+import com.artspirationbyaqsa.service.BookingService;
+import com.artspirationbyaqsa.service.OrderService;
+import com.artspirationbyaqsa.service.ProductService;
+import com.artspirationbyaqsa.service.ReportService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Admin controller for business management
+ */
+@Controller
+@RequestMapping("/admin")
+public class AdminController {
+
+    private final ProductService productService;
+    private final OrderService orderService;
+    private final BookingService bookingService;
+    private final ReportService reportService;
+
+    @Autowired
+    public AdminController(ProductService productService, OrderService orderService,
+                           BookingService bookingService, ReportService reportService) {
+        this.productService = productService;
+        this.orderService = orderService;
+        this.bookingService = bookingService;
+        this.reportService = reportService;
+    }
+
+    @GetMapping("/dashboard")
+    public String dashboard(Model model) {
+        // Dashboard statistics
+        model.addAttribute("totalProducts", productService.count());
+        model.addAttribute("totalOrders", orderService.count());
+        model.addAttribute("totalBookings", bookingService.count());
+        model.addAttribute("pendingOrders", orderService.countByStatus(Order.OrderStatus.PENDING));
+        model.addAttribute("pendingBookings", bookingService.countByStatus(BookingRequest.BookingStatus.PENDING));
+
+        // Recent orders and bookings
+        Pageable recentPageable = PageRequest.of(0, 5, Sort.by("createdAt").descending());
+        model.addAttribute("recentOrders", orderService.findAll(recentPageable).getContent());
+        model.addAttribute("recentBookings", bookingService.findAll(recentPageable).getContent());
+
+        model.addAttribute("pageTitle", "Admin Dashboard - Artspiration by Aqsa");
+        return "admin/dashboard";
+    }
+
+    // Product Management
+    @GetMapping("/products")
+    public String manageProducts(@RequestParam(defaultValue = "") String query,
+                                 @RequestParam(defaultValue = "0") int page,
+                                 @RequestParam(defaultValue = "10") int size,
+                                 Model model) {
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<Product> products = productService.search(query, pageable);
+
+        model.addAttribute("products", products);
+        model.addAttribute("query", query);
+        model.addAttribute("pageTitle", "Manage Products - Admin");
+
+        return "admin/products";
+    }
+
+    @GetMapping("/products/add")
+    public String addProductForm(Model model) {
+        model.addAttribute("product", new Product());
+        model.addAttribute("categories", Product.ProductCategory.values());
+        model.addAttribute("pageTitle", "Add Product - Admin");
+        return "admin/product-form";
+    }
+
+    @GetMapping("/products/edit/{id}")
+    public String editProductForm(@PathVariable Long id, Model model) {
+        Optional<Product> product = productService.findById(id);
+        if (product.isPresent()) {
+            model.addAttribute("product", product.get());
+            model.addAttribute("categories", Product.ProductCategory.values());
+            model.addAttribute("pageTitle", "Edit Product - Admin");
+            return "admin/product-form";
+        }
+        return "redirect:/admin/products";
+    }
+
+    @PostMapping("/products/save")
+    public String saveProduct(@Valid @ModelAttribute Product product,
+                              BindingResult bindingResult,
+                              Model model,
+                              RedirectAttributes redirectAttributes) {
+
+        if (bindingResult.hasErrors()) {
+            model.addAttribute("categories", Product.ProductCategory.values());
+            model.addAttribute("pageTitle", product.getId() == null ? "Add Product - Admin" : "Edit Product - Admin");
+            return "admin/product-form";
+        }
+
+        try {
+            productService.save(product);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "Product " + (product.getId() == null ? "added" : "updated") + " successfully!");
+            return "redirect:/admin/products";
+        } catch (Exception e) {
+            model.addAttribute("errorMessage", "Error saving product: " + e.getMessage());
+            model.addAttribute("categories", Product.ProductCategory.values());
+            return "admin/product-form";
+        }
+    }
+
+    @PostMapping("/products/delete/{id}")
+    public String deleteProduct(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            productService.deleteById(id);
+            redirectAttributes.addFlashAttribute("successMessage", "Product deleted successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error deleting product: " + e.getMessage());
+        }
+        return "redirect:/admin/products";
+    }
+
+    // Order Management
+    @GetMapping("/orders")
+    public String manageOrders(@RequestParam(defaultValue = "") String query,
+                               @RequestParam(required = false) Order.OrderStatus status,
+                               @RequestParam(defaultValue = "0") int page,
+                               @RequestParam(defaultValue = "10") int size,
+                               Model model) {
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+        Page<Order> orders = orderService.searchOrders(query, null, null, status, pageable);
+
+        model.addAttribute("orders", orders);
+        model.addAttribute("query", query);
+        model.addAttribute("status", status);
+        model.addAttribute("statuses", Order.OrderStatus.values());
+        model.addAttribute("pageTitle", "Manage Orders - Admin");
+
+        return "admin/orders";
+    }
+
+    @PostMapping("/orders/update-status/{id}")
+    public String updateOrderStatus(@PathVariable Long id,
+                                    @RequestParam Order.OrderStatus status,
+                                    RedirectAttributes redirectAttributes) {
+        try {
+            orderService.updateStatus(id, status);
+            redirectAttributes.addFlashAttribute("successMessage", "Order status updated successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error updating order status: " + e.getMessage());
+        }
+        return "redirect:/admin/orders";
+    }
+
+    // Booking Management
+    @GetMapping("/bookings")
+    public String manageBookings(@RequestParam(defaultValue = "") String query,
+                                 @RequestParam(required = false) BookingRequest.BookingStatus status,
+                                 @RequestParam(defaultValue = "0") int page,
+                                 @RequestParam(defaultValue = "10") int size,
+                                 Model model) {
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("eventDate").ascending());
+        Page<BookingRequest> bookings = bookingService.searchBookings(query, null, null, status, pageable);
+
+        model.addAttribute("bookings", bookings);
+        model.addAttribute("query", query);
+        model.addAttribute("status", status);
+        model.addAttribute("statuses", BookingRequest.BookingStatus.values());
+        model.addAttribute("pageTitle", "Manage Bookings - Admin");
+
+        return "admin/bookings";
+    }
+
+    @PostMapping("/bookings/update-status/{id}")
+    public String updateBookingStatus(@PathVariable Long id,
+                                      @RequestParam BookingRequest.BookingStatus status,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            bookingService.updateStatus(id, status);
+            redirectAttributes.addFlashAttribute("successMessage", "Booking status updated successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Error updating booking status: " + e.getMessage());
+        }
+        return "redirect:/admin/bookings";
+    }
+
+    // Reports
+    @GetMapping("/reports")
+    public String reports(Model model) {
+        model.addAttribute("pageTitle", "Reports - Admin");
+        return "admin/reports";
+    }
+
+    @GetMapping("/reports/orders")
+    public String ordersReport(@RequestParam(required = false) String startDate,
+                               @RequestParam(required = false) String endDate,
+                               Model model) {
+
+        LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate + "T00:00:00") : LocalDateTime.now().minusMonths(1);
+        LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate + "T23:59:59") : LocalDateTime.now();
+
+        Map<String, Object> report = reportService.generateOrdersReport(start, end);
+
+        model.addAttribute("report", report);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        model.addAttribute("pageTitle", "Orders Report - Admin");
+
+        return "admin/orders-report";
+    }
+
+    @GetMapping("/reports/bookings")
+    public String bookingsReport(@RequestParam(required = false) String startDate,
+                                 @RequestParam(required = false) String endDate,
+                                 Model model) {
+
+        LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate + "T00:00:00") : LocalDateTime.now().minusMonths(1);
+        LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate + "T23:59:59") : LocalDateTime.now();
+
+        Map<String, Object> report = reportService.generateBookingsReport(start, end);
+
+        model.addAttribute("report", report);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        model.addAttribute("pageTitle", "Bookings Report - Admin");
+
+        return "admin/bookings-report";
+    }
+
+    @GetMapping("/reports/revenue")
+    public String revenueReport(@RequestParam(required = false) String startDate,
+                                @RequestParam(required = false) String endDate,
+                                Model model) {
+
+        LocalDateTime start = startDate != null ? LocalDateTime.parse(startDate + "T00:00:00") : LocalDateTime.now().minusMonths(1);
+        LocalDateTime end = endDate != null ? LocalDateTime.parse(endDate + "T23:59:59") : LocalDateTime.now();
+
+        Map<String, Object> report = reportService.generateRevenueReport(start, end);
+
+        model.addAttribute("report", report);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        model.addAttribute("pageTitle", "Revenue Report - Admin");
+
+        return "admin/revenue-report";
+    }
+
+    @GetMapping("/reports/inventory")
+    public String inventoryReport(Model model) {
+        Map<String, Object> report = reportService.generateInventoryReport();
+
+        model.addAttribute("report", report);
+        model.addAttribute("pageTitle", "Inventory Report - Admin");
+
+        return "admin/inventory-report";
+    }
+}

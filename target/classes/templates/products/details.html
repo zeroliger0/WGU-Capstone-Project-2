@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title th:text="${product.title + ' - Artspiration by Aqsa'}">Product Details</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="container py-5">
+        <!-- Breadcrumb -->
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item"><a href="/products/gallery">Gallery</a></li>
+                <li class="breadcrumb-item active" th:text="${product.title}">Product</li>
+            </ol>
+        </nav>
+
+        <div class="row g-5">
+            <!-- Product Image -->
+            <div class="col-lg-6">
+                <div class="position-relative">
+                    <img th:src="${product.imageUrl}" th:alt="${product.title}"
+                         class="img-fluid rounded shadow-lg" style="width: 100%; height: 400px; object-fit: cover;">
+                    <div th:if="${!product.isAvailable}"
+                         class="position-absolute top-50 start-50 translate-middle bg-dark bg-opacity-75 text-white p-3 rounded">
+                        <h4 class="mb-0">Sold Out</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Details -->
+            <div class="col-lg-6">
+                <div class="mb-3">
+                    <span class="badge bg-primary fs-6 mb-2" th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
+                </div>
+
+                <h1 class="display-5 fw-bold mb-3" th:text="${product.title}">Product Title</h1>
+
+                <div class="mb-4">
+                    <h3>Description</h3>
+                    <p class="lead text-muted" th:text="${product.description}">Product description goes here...</p>
+                </div>
+
+                <!-- Specifications -->
+                <div class="mb-4" th:if="${product.dimensions or product.materials}">
+                    <h4>Specifications</h4>
+                    <div class="row">
+                        <div class="col-sm-6" th:if="${product.dimensions}">
+                            <div class="d-flex justify-content-between border-bottom py-2">
+                                <span class="text-muted">Dimensions:</span>
+                                <span class="fw-medium" th:text="${product.dimensions}">16x20 inches</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6" th:if="${product.materials}">
+                            <div class="d-flex justify-content-between border-bottom py-2">
+                                <span class="text-muted">Materials:</span>
+                                <span class="fw-medium" th:text="${product.materials}">Ink on paper</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-between border-bottom py-2">
+                        <span class="text-muted">Availability:</span>
+                        <span th:if="${product.isAvailable}" class="text-success fw-medium">
+                                <i class="bi bi-check-circle me-1"></i>In Stock
+                            </span>
+                        <span th:if="${!product.isAvailable}" class="text-danger fw-medium">
+                                <i class="bi bi-x-circle me-1"></i>Out of Stock
+                            </span>
+                    </div>
+                </div>
+
+                <!-- Price and Actions -->
+                <div class="border-top pt-4">
+                    <div class="d-flex align-items-center justify-content-between mb-4">
+                        <div class="display-4 text-primary fw-bold" th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</div>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex">
+                        <a th:if="${product.isAvailable}"
+                           th:href="@{/orders/create/{id}(id=${product.id})}"
+                           class="btn btn-primary btn-lg flex-fill">
+                            <i class="bi bi-cart-plus me-2"></i>Order Now
+                        </a>
+                        <button th:if="${!product.isAvailable}"
+                                class="btn btn-secondary btn-lg flex-fill" disabled>
+                            <i class="bi bi-cart-x me-2"></i>Out of Stock
+                        </button>
+                        <a href="/products/gallery" class="btn btn-outline-primary btn-lg">
+                            <i class="bi bi-arrow-left me-2"></i>Back to Gallery
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Additional Information -->
+        <div class="row mt-5">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-body">
+                        <h4 class="card-title">About This Artwork</h4>
+                        <p class="card-text">
+                            This beautiful piece represents the finest in custom artistic expression. Each artwork is carefully crafted
+                            with attention to detail and quality materials to ensure lasting beauty. Whether for personal enjoyment
+                            or as a meaningful gift, this piece will bring joy and inspiration to any space.
+                        </p>
+                        <div class="row mt-4">
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <i class="bi bi-shield-check text-primary me-2"></i>
+                                    <span>Quality Guaranteed</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <i class="bi bi-truck text-primary me-2"></i>
+                                    <span>Careful Packaging</span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex align-items-center mb-2">
+                                    <i class="bi bi-chat-dots text-primary me-2"></i>
+                                    <span>Personal Service</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>
