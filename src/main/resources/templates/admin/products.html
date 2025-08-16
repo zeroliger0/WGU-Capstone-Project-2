@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{admin/layout}">
+<head>
+    <title>Manage Products - Admin</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">Manage Products</h1>
+            <p class="text-muted">Add, edit, and manage your artwork catalog</p>
+        </div>
+        <a href="/admin/products/add" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-2"></i>Add New Product
+        </a>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" th:action="@{/admin/products}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="query" class="form-label">Search Products</label>
+                        <input type="text" class="form-control" id="query" name="query"
+                               th:value="${query}" placeholder="Search by title or description...">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="category" class="form-label">Category</label>
+                        <select class="form-select" id="category" name="category">
+                            <option value="">All Categories</option>
+                            <option th:each="cat : ${T(com.artspirationbyaqsa.model.Product.ProductCategory).values()}"
+                                    th:value="${cat}"
+                                    th:text="${#strings.capitalize(#strings.toLowerCase(cat))}"
+                                    th:selected="${cat.toString() == category}">Category</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="available">
+                            <option value="">All Status</option>
+                            <option value="true" th:selected="${available != null && available.toString() == 'true'}">Available</option>
+                            <option value="false" th:selected="${available == false}">Unavailable</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-search me-1"></i>Search
+                            </button>
+                            <a href="/admin/products" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Clear
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <div class="card-header bg-transparent border-0">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    Products
+                    <span class="badge bg-secondary" th:if="${products != null}" th:text="'(' + ${products.totalElements} + ' total)'">
+                            (0 total)
+                        </span>
+                </h5>
+                <div class="btn-group">
+                    <button class="btn btn-outline-primary btn-sm" onclick="selectAll()">
+                        <i class="bi bi-check-square me-1"></i>Select All
+                    </button>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="exportProducts()">
+                        <i class="bi bi-download me-1"></i>Export CSV
+                    </button>
+                </div>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div th:if="${products != null and products.hasContent()}" class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th width="50">
+                            <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll()">
+                        </th>
+                        <th width="80">Image</th>
+                        <th>Title</th>
+                        <th width="120">Category</th>
+                        <th width="100">Price</th>
+                        <th width="100">Status</th>
+                        <th width="120">Created</th>
+                        <th width="150">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="product : ${products.content}">
+                        <td>
+                            <input type="checkbox" class="product-checkbox" th:value="${product.id}">
+                        </td>
+                        <td>
+                            <img th:src="${product.imageUrl != null ? product.imageUrl : '/images/no-image.png'}" th:alt="${product.title}"
+                                 class="rounded" style="width: 50px; height: 50px; object-fit: cover;">
+                        </td>
+                        <td>
+                            <div>
+                                <div class="fw-medium" th:text="${product.title}">Product Title</div>
+                                <small class="text-muted" th:text="${#strings.abbreviate(product.description, 50)}">Description...</small>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary" th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
+                        </td>
+                        <td>
+                            <span class="fw-medium" th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                        </td>
+                        <td>
+                            <span th:if="${product.isAvailable}" class="badge bg-success">Available</span>
+                            <span th:if="${!product.isAvailable}" class="badge bg-danger">Sold Out</span>
+                        </td>
+                        <td>
+                            <small class="text-muted" th:text="${product.createdAt != null ? #temporals.format(product.createdAt, 'MMM dd, yyyy') : ''}">Date</small>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a th:href="@{/admin/products/edit/{id}(id=${product.id})}"
+                                   class="btn btn-outline-primary" title="Edit Product">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <a th:href="@{/products/{id}(id=${product.id})}"
+                                   class="btn btn-outline-info" title="View Product" target="_blank">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <button type="button" class="btn btn-sm btn-danger delete-btn"
+                                        th:attr="data-id=${product.id},
+                                                data-title=${product.title},
+                                                data-url=@{/admin/products/delete/{id}(id=${product.id})}">
+                                    Delete
+                                </button>
+                                <script>
+                                    document.addEventListener('click', (e) => {
+                                        const btn = e.target.closest('.delete-btn');
+                                        if (!btn) return;
+                                        const title = btn.dataset.title;
+                                        if (confirm('Delete "' + title + '"?')) {
+                                            window.location.href = btn.dataset.url;
+                                        }
+                                    });
+                                </script>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div th:if="${products == null or !products.hasContent()}" class="text-center py-5">
+                <i class="bi bi-box display-1 text-muted mb-3"></i>
+                <h4 class="text-muted mb-3">No products found</h4>
+                <p class="text-muted mb-4" th:if="${query != null and !#strings.isEmpty(query)}" th:text="'No products match your search for &quot;' + ${query} + '&quot;'">
+                    No products match your search criteria
+                </p>
+                <p class="text-muted mb-4" th:if="${query == null or #strings.isEmpty(query)}">
+                    No products have been added yet
+                </p>
+                <a href="/admin/products/add" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-2"></i>Add Your First Product
+                </a>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="card-footer bg-transparent" th:if="${products != null and products.totalPages > 1}">
+            <nav aria-label="Products pagination">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item" th:classappend="${!products.hasPrevious()} ? 'disabled'">
+                        <a class="page-link" th:href="@{/admin/products(page=${products.number - 1}, query=${query}, category=${category}, available=${available})}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+
+                    <li th:each="pageNum : ${#numbers.sequence(0, products.totalPages - 1)}"
+                        class="page-item"
+                        th:classappend="${pageNum == products.number} ? 'active'">
+                        <a class="page-link"
+                           th:href="@{/admin/products(page=${pageNum}, query=${query}, category=${category}, available=${available})}"
+                           th:text="${pageNum + 1}">1</a>
+                    </li>
+
+                    <li class="page-item" th:classappend="${!products.hasNext()} ? 'disabled'">
+                        <a class="page-link" th:href="@{/admin/products(page=${products.number + 1}, query=${query}, category=${category}, available=${available})}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="text-center text-muted mt-2">
+                <small>
+                    Showing <span th:text="${products.numberOfElements}">0</span> of
+                    <span th:text="${products.totalElements}">0</span> products
+                </small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Actions Panel -->
+    <div class="card mt-4" id="bulkActionsPanel" style="display: none;">
+        <div class="card-body">
+            <h6 class="card-title">Bulk Actions</h6>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label for="bulkAction" class="form-label">Action</label>
+                    <select class="form-select" id="bulkAction">
+                        <option value="">Select action</option>
+                        <option value="available">Mark as Available</option>
+                        <option value="unavailable">Mark as Unavailable</option>
+                        <option value="delete">Delete Selected</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="button" class="btn btn-warning" onclick="applyBulkAction()">
+                        <i class="bi bi-lightning me-1"></i>Apply to Selected
+                    </button>
+                </div>
+                <div class="col-md-6">
+                    <div class="text-muted">
+                        <span id="selectedCount">0</span> products selected
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirm Delete</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete the product "<span id="deleteProductTitle"></span>"?</p>
+                <p class="text-danger"><strong>This action cannot be undone.</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form id="deleteForm" method="post" style="display: inline;">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash me-1"></i>Delete Product
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Delete confirmation
+    function confirmDelete(productId, productTitle) {
+        document.getElementById('deleteProductTitle').textContent = productTitle;
+        document.getElementById('deleteForm').action = '/admin/products/delete/' + productId;
+        new bootstrap.Modal(document.getElementById('deleteModal')).show();
+    }
+
+    // Select all functionality
+    function selectAll() {
+        const checkboxes = document.querySelectorAll('.product-checkbox');
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+
+        checkboxes.forEach(cb => cb.checked = !allChecked);
+        selectAllCheckbox.checked = !allChecked;
+        updateBulkActions();
+    }
+
+    function toggleSelectAll() {
+        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+        const checkboxes = document.querySelectorAll('.product-checkbox');
+
+        checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+        updateBulkActions();
+    }
+
+    // Update bulk actions panel
+    function updateBulkActions() {
+        const selectedCheckboxes = document.querySelectorAll('.product-checkbox:checked');
+        const bulkPanel = document.getElementById('bulkActionsPanel');
+        const selectedCount = document.getElementById('selectedCount');
+
+        selectedCount.textContent = selectedCheckboxes.length;
+
+        if (selectedCheckboxes.length > 0) {
+            bulkPanel.style.display = 'block';
+        } else {
+            bulkPanel.style.display = 'none';
+        }
+    }
+
+    // Apply bulk action
+    function applyBulkAction() {
+        const selectedCheckboxes = document.querySelectorAll('.product-checkbox:checked');
+        const action = document.getElementById('bulkAction').value;
+
+        if (selectedCheckboxes.length === 0) {
+            alert('Please select at least one product');
+            return;
+        }
+
+        if (!action) {
+            alert('Please select an action');
+            return;
+        }
+
+        const productIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+
+        if (action === 'delete') {
+            if (confirm(`Are you sure you want to delete ${productIds.length} selected products? This action cannot be undone.`)) {
+                // Handle bulk delete
+                bulkDelete(productIds);
+            }
+        } else {
+            // Handle bulk status update
+            bulkUpdateStatus(productIds, action === 'available');
+        }
+    }
+
+    function bulkDelete(productIds) {
+        // For now, delete one by one (in a real app, you'd have a bulk delete endpoint)
+        productIds.forEach(id => {
+            fetch(`/admin/products/delete/${id}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            }).then(() => {
+                location.reload();
+            });
+        });
+    }
+
+    function bulkUpdateStatus(productIds, available) {
+        // This would require a bulk update endpoint in the controller
+        alert(`Bulk status update for ${productIds.length} products to ${available ? 'Available' : 'Unavailable'} - Feature coming soon!`);
+    }
+
+    // Export functionality
+    function exportProducts() {
+        window.open('/admin/products/export?format=csv', '_blank');
+    }
+
+    // Add event listeners when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        // Add change listeners to all product checkboxes
+        document.querySelectorAll('.product-checkbox').forEach(checkbox => {
+            checkbox.addEventListener('change', updateBulkActions);
+        });
+    });
+</script>
+</body>
+</html>
