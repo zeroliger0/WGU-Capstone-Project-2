@@ -7,7 +7,8 @@ import com.artspirationbyaqsa.service.BookingService;
 import com.artspirationbyaqsa.service.OrderService;
 import com.artspirationbyaqsa.service.ProductService;
 import com.artspirationbyaqsa.service.ReportService;
-import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
+import javax.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,12 +23,17 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * Admin controller for business management
  */
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     private final ProductService productService;
     private final OrderService orderService;
@@ -105,6 +111,16 @@ public class AdminController {
                               RedirectAttributes redirectAttributes) {
 
         if (bindingResult.hasErrors()) {
+            // Log detailed binding/validation errors for troubleshooting
+            log.warn("Validation errors while saving product. Payload: {}", product);
+            bindingResult.getFieldErrors().forEach(error ->
+                    log.warn("Field error - object: {}, field: {}, rejectedValue: {}, message: {}",
+                            error.getObjectName(), error.getField(), error.getRejectedValue(), error.getDefaultMessage())
+            );
+            bindingResult.getGlobalErrors().forEach(error ->
+                    log.warn("Global error - object: {}, message: {}", error.getObjectName(), error.getDefaultMessage())
+            );
+
             model.addAttribute("categories", Product.ProductCategory.values());
             model.addAttribute("pageTitle", product.getId() == null ? "Add Product - Admin" : "Edit Product - Admin");
             return "admin/product-form";
