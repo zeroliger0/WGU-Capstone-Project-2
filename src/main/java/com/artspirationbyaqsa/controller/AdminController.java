@@ -8,7 +8,7 @@ import com.artspirationbyaqsa.service.OrderService;
 import com.artspirationbyaqsa.service.ProductService;
 import com.artspirationbyaqsa.service.ReportService;
 import org.springframework.validation.BindingResult;
-import javax.validation.Valid;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,7 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.time.LocalDateTime;
@@ -49,6 +48,11 @@ public class AdminController {
         this.reportService = reportService;
     }
 
+    @GetMapping("")
+    public String adminRoot() {
+        return "redirect:/admin/dashboard";
+    }
+
     @GetMapping("/dashboard")
     public String dashboard(Model model) {
         // Dashboard statistics
@@ -68,7 +72,7 @@ public class AdminController {
     }
 
     // Product Management
-    @GetMapping("/products")
+    //@GetMapping("/products")
     public String manageProducts(@RequestParam(defaultValue = "") String query,
                                  @RequestParam(defaultValue = "0") int page,
                                  @RequestParam(defaultValue = "10") int size,
@@ -84,7 +88,7 @@ public class AdminController {
         return "admin/products";
     }
 
-    @GetMapping("/products/add")
+    //@GetMapping("/products/add")
     public String addProductForm(Model model) {
         model.addAttribute("product", new Product());
         model.addAttribute("categories", Product.ProductCategory.values());
@@ -92,7 +96,7 @@ public class AdminController {
         return "admin/product-form";
     }
 
-    @GetMapping("/products/edit/{id}")
+    //@GetMapping("/products/edit/{id}")
     public String editProductForm(@PathVariable Long id, Model model) {
         Optional<Product> product = productService.findById(id);
         if (product.isPresent()) {
@@ -138,7 +142,7 @@ public class AdminController {
         }
     }
 
-    @PostMapping("/products/delete/{id}")
+    //@PostMapping("/products/delete/{id}")
     public String deleteProduct(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
             productService.deleteById(id);
@@ -183,7 +187,7 @@ public class AdminController {
     }
 
     // Booking Management
-    @GetMapping("/bookings")
+    @GetMapping("/bookings/search")
     public String manageBookings(@RequestParam(defaultValue = "") String query,
                                  @RequestParam(required = false) BookingRequest.BookingStatus status,
                                  @RequestParam(defaultValue = "0") int page,

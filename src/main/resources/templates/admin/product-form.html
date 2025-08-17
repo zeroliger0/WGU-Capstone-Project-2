@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{admin/layout}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
 <head>
     <title th:text="${product.id != null ? 'Edit Product' : 'Add Product'} + ' - Admin'">Product Form</title>
 </head>
@@ -17,8 +17,13 @@
                     </div>
                 </div>
                 <div class="card-body p-4">
-                    <form th:action="@{/admin/products/save}" th:object="${product}" method="post">
+                    <form th:object="${product}"
+                          th:action="@{/admin/products}"
+                          method="post">
                         <input type="hidden" th:field="*{id}">
+                        <input th:if="${_csrf != null}" type="hidden"
+                               th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                        <input th:unless="${_csrf != null}" type="hidden" name="_csrf" value=""/>
 
                         <!-- Product Title -->
                         <div class="mb-3">

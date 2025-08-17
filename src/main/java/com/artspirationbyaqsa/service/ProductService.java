@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * Product service extending BaseService (Inheritance)
@@ -22,6 +24,10 @@ public class ProductService extends BaseService<Product> {
     public ProductService(ProductRepository productRepository) {
         super(productRepository);
         this.productRepository = productRepository;
+    }
+
+    public Page<Product> findPage(Pageable pageable) {
+        return productRepository.findAll(pageable);
     }
 
     // Polymorphic implementation of search method

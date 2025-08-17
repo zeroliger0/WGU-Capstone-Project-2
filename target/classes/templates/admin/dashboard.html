@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{admin/layout}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
 <head>
     <title>Admin Dashboard - Artspiration by Aqsa</title>
 </head>
@@ -13,7 +13,7 @@
         </div>
         <div class="text-muted">
             <i class="bi bi-calendar me-1"></i>
-            <span th:text="${#dates.format(#dates.createNow(), 'MMMM dd, yyyy')}">Today's Date</span>
+            <span th:text="${#temporals.format(#temporals.createNow(), 'MMMM dd, yyyy')}">Today's Date</span>
         </div>
     </div>
 
@@ -97,9 +97,9 @@
                     <div class="bg-primary bg-opacity-10 p-3 rounded-circle d-inline-flex mb-3">
                         <i class="bi bi-plus-lg text-primary fs-4"></i>
                     </div>
-                    <h5 class="card-title">Add New Product</h5>
+                    <h5 class="card-title">Manage Products</h5>
                     <p class="card-text text-muted">Add a new artwork to your catalog</p>
-                    <a href="/admin/products/add" class="btn btn-primary">Add Product</a>
+                    <a class="btn btn-outline-primary" th:href="@{/admin/products}">Manage Products</a>
                 </div>
             </div>
         </div>
@@ -152,7 +152,7 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <div th:if="${recentOrders != null and !recentOrders.empty}">
+                    <div th:if="${recentOrders != null and !#lists.isEmpty(recentOrders)}">
                         <div th:each="order : ${recentOrders}" class="d-flex align-items-center mb-3">
                             <div class="flex-shrink-0">
                                 <div class="bg-light p-2 rounded">
@@ -175,7 +175,7 @@
                             </div>
                         </div>
                     </div>
-                    <div th:if="${recentOrders == null or recentOrders.empty}" class="text-center text-muted py-4">
+                    <div th:if="${recentOrders == null or #lists.isEmpty(recentOrders)}" class="text-center text-muted py-4">
                         <i class="bi bi-bag display-4 mb-3"></i>
                         <p>No recent orders</p>
                     </div>
@@ -192,7 +192,7 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <div th:if="${recentBookings != null and !recentBookings.empty}">
+                    <div th:if="${recentBookings != null and !#lists.isEmpty(recentBookings)}">
                         <div th:each="booking : ${recentBookings}" class="d-flex align-items-center mb-3">
                             <div class="flex-shrink-0">
                                 <div class="bg-light p-2 rounded">
@@ -201,7 +201,12 @@
                             </div>
                             <div class="flex-grow-1 ms-3">
                                 <div class="fw-medium" th:text="${booking.customerName}">Customer Name</div>
-                                <div class="text-muted small" th:text="${#strings.capitalize(#strings.toLowerCase(booking.eventType))} + ' - ' + ${#dates.format(booking.eventDate, 'MMM dd')}">Event Type - Date</div>
+                                <div class="text-muted small"
+                                     th:with="typeLabel=${booking.eventType != null} ? ${#strings.capitalize(booking.eventType.name().toLowerCase())} : 'Event',
+              dateLabel=${booking.eventDate != null} ? ${#temporals.format(booking.eventDate, 'MMM dd')} : 'TBD'"
+                                     th:text="${typeLabel + ' • ' + dateLabel}">
+                                    Event Type • Date
+                                </div>
                             </div>
                             <div class="text-end">
                                 <div class="fw-medium" th:text="${booking.guestCount} + ' guests'">0 guests</div>
@@ -214,7 +219,7 @@
                             </div>
                         </div>
                     </div>
-                    <div th:if="${recentBookings == null or recentBookings.empty}" class="text-center text-muted py-4">
+                    <div th:if="${recentBookings == null or #lists.isEmpty(recentBookings)}" class="text-center text-muted py-4">
                         <i class="bi bi-calendar-event display-4 mb-3"></i>
                         <p>No recent bookings</p>
                     </div>

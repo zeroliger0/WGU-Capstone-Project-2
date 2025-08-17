@@ -91,11 +91,11 @@
                             <p class="card-text text-muted flex-grow-1" th:text="${#strings.abbreviate(product.description, 80)}">Description...</p>
 
                             <!-- Product Details -->
-                            <div class="small text-muted mb-3" th:if="${product.dimensions or product.materials}">
-                                <div th:if="${product.dimensions}">
+                            <div class="small text-muted mb-3" th:if="${(not #strings.isEmpty(product.dimensions)) or (not #strings.isEmpty(product.materials))}">
+                                <div th:if="${not #strings.isEmpty(product.dimensions)}">
                                     <strong>Dimensions:</strong> <span th:text="${product.dimensions}">16x20 inches</span>
                                 </div>
-                                <div th:if="${product.materials}">
+                                <div th:if="${not #strings.isEmpty(product.materials)}">
                                     <strong>Materials:</strong> <span th:text="${product.materials}">Ink on paper</span>
                                 </div>
                             </div>
@@ -151,7 +151,7 @@
             <div class="text-center text-muted mt-4">
                 Showing <span th:text="${products.numberOfElements}">0</span> of
                 <span th:text="${products.totalElements}">0</span> products
-                <span th:if="${query and !query.empty}" th:text="' for &quot;' + ${query} + '&quot;'"></span>
+                <span th:if="${query != null and !#strings.isEmpty(query)}" th:text="' for &quot;' + ${query} + '&quot;'"></span>
             </div>
         </div>
 
@@ -159,13 +159,13 @@
         <div th:if="${products == null or !products.hasContent()}" class="text-center py-5">
             <i class="bi bi-search display-1 text-muted mb-3"></i>
             <h3 class="text-muted mb-3">No products found</h3>
-            <p class="text-muted mb-4" th:if="${query and !query.empty}" th:text="'No products match your search for &quot;' + ${query} + '&quot;'">
+            <p class="text-muted mb-4" th:if="${query != null and !#strings.isEmpty(query)}" th:text="'No products match your search for &quot;' + ${query} + '&quot;'">
                 No products match your search criteria
             </p>
-            <p class="text-muted mb-4" th:if="${query == null or query.empty}">
+            <p class="text-muted mb-4" th:if="${query == null or #strings.isEmpty(query)}">
                 No products are currently available
             </p>
-            <a href="/products/gallery" class="btn btn-primary" th:if="${query and !query.empty}">
+            <a href="/products/gallery" class="btn btn-primary" th:if="${query != null and !#strings.isEmpty(query)}">
                 <i class="bi bi-arrow-clockwise me-1"></i>Clear search and show all products
             </a>
         </div>

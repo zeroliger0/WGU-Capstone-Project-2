@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<div layout:fragment="content">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 th:text="${pageTitle} ?: 'Bookings'">Bookings</h1>
+        <a class="btn btn-outline-secondary" th:href="@{/admin}">Back to Dashboard</a>
+    </div>
+
+    <table class="table table-striped align-middle">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Event</th>
+            <th>Guests</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <!-- entity = BookingRequest -->
+        <tr th:each="b : ${bookings}">
+            <td th:text="${b.id}">1</td>
+            <td>
+                <div th:text="${b.customerName}">Alex Smith</div>
+                <small class="text-muted" th:text="${b.customerEmail}">alex@example.com</small>
+                <div><small th:text="${b.customerPhone}">555-5555</small></div>
+            </td>
+            <td>
+                <div>
+                    <span th:text="${b.eventType}">WEDDING</span>
+                    · <span th:text="${b.eventDate != null ? #temporals.format(b.eventDate, 'MMM dd, yyyy') : '—'}">Aug 20, 2025</span>
+                </div>
+                <small class="text-muted" th:text="${b.location}">Venue</small>
+            </td>
+            <td th:text="${b.guestCount}">120</td>
+            <td th:text="${b.status}">PENDING</td>
+            <td th:text="${b.createdAt != null ? #temporals.format(b.createdAt, 'MMM dd, yyyy HH:mm') : '—'}">Aug 16, 2025 15:31</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary"
+                   th:href="@{|/admin/bookings/${b.id}|}">View</a>
+
+                <!-- Confirm as POST -->
+                <form th:action="@{|/admin/bookings/${b.id}/confirm|}" method="post" class="d-inline">
+                    <th:block th:if="${_csrf != null}">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    </th:block>
+                    <button type="submit" class="btn btn-sm btn-outline-success">Confirm</button>
+                </form>
+
+                <!-- Delete triggers hidden POST form via JS -->
+                <a href="#"
+                   class="btn btn-sm btn-outline-danger"
+                   th:attr="data-id=${b.id},data-name=${b.customerName}"
+                   onclick="return submitDelete(this);">Delete</a>
+            </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(bookings)}">
+            <td colspan="7" class="text-center text-muted p-4">No booking requests yet.</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <script>
+        function confirmDelete(el){
+            const name = el.getAttribute('data-name') || 'this booking';
+            return confirm(`Are you sure you want to delete ${name}?`);
+        }
+    </script>
+
+    <form id="deleteForm" method="post" style="display:none">
+        <th:block th:if="${_csrf != null}">
+            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+        </th:block>
+    </form>
+
+    <script>
+        function submitDelete(el){
+            const id   = el.getAttribute('data-id');
+            const name = el.getAttribute('data-name') || 'this booking';
+            if(!confirm(`Are you sure you want to delete ${name}?`)) return false;
+
+            const form = document.getElementById('deleteForm');
+            form.action = `/admin/bookings/${id}/delete`;
+            form.submit();
+            return false; // prevent link navigation
+        }
+    </script>
+</div>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<div layout:fragment="content">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 th:text="${pageTitle} ?: 'Orders'">Orders</h1>
+        <a class="btn btn-outline-secondary" th:href="@{/admin}">Back to Dashboard</a>
+    </div>
+
+    <table class="table table-striped align-middle">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Status</th>
+            <th>Total</th>
+            <th>Created</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="order : ${orders}">
+            <td th:text="${order.id}">1</td>
+            <td>
+                <div th:text="${order.customerName}">Jane Doe</div>
+                <small class="text-muted" th:text="${order.customerEmail}">jane@example.com</small>
+                <div><small th:text="${order.customerPhone}">555-5555</small></div>
+            </td>
+            <td th:text="${order.status}">PENDING</td>
+            <td th:text="${order.totalAmount}">99.00</td>
+            <td th:text="${order.createdAt != null ? #temporals.format(order.createdAt, 'MMM dd, yyyy HH:mm') : '—'}">Aug 16, 2025 15:31</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" th:href="@{|/admin/orders/${order.id}|}">View</a>
+                <a class="btn btn-sm btn-outline-danger"
+                   th:href="@{|/admin/orders/delete/${order.id}|}"
+                   data-id="${order.id}" data-name="${order.customerName}"
+                   onclick="return confirmDelete(this);">Delete</a>
+            </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(orders)}">
+            <td colspan="6" class="text-center text-muted p-4">No orders yet.</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <script>
+        function confirmDelete(el){
+            const name = el.getAttribute('data-name') || 'this order';
+            return confirm(`Are you sure you want to delete ${name}?`);
+        }
+    </script>
+</div>
+</html>

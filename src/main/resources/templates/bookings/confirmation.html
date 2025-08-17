@@ -28,7 +28,7 @@
                                 <div class="row text-start">
                                     <div class="col-md-6">
                                         <p><strong>Event Type:</strong> <span th:text="${#strings.capitalize(#strings.toLowerCase(booking.eventType))}">Birthday</span></p>
-                                        <p><strong>Date:</strong> <span th:text="${#dates.format(booking.eventDate, 'MMMM dd, yyyy')}">Date</span></p>
+                                        <p><strong>Date:</strong> <span th:text="${#temporals.format(booking.eventDate, 'MMMM dd, yyyy')}"></span></p>
                                         <p><strong>Guests:</strong> <span th:text="${booking.guestCount}">10</span></p>
                                     </div>
                                     <div class="col-md-6">

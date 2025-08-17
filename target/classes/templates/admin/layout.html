@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -157,13 +157,18 @@
     </button>
 
     <!-- Flash Messages -->
-    <div th:if="${successMessage or errorMessage}" class="mb-4">
-        <div class="alert alert-success alert-dismissible fade show" role="alert" th:if="${successMessage}">
+    <div class="mb-4"
+         th:if="${!#strings.isEmpty(successMessage) or !#strings.isEmpty(errorMessage)}"
+         th:with="hasSuccess=${!#strings.isEmpty(successMessage)},
+              hasError=${!#strings.isEmpty(errorMessage)}">
+
+        <div class="alert alert-success alert-dismissible fade show" role="alert" th:if="${hasSuccess}">
             <i class="bi bi-check-circle me-2"></i>
             <span th:text="${successMessage}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
-        <div class="alert alert-danger alert-dismissible fade show" role="alert" th:if="${errorMessage}">
+
+        <div class="alert alert-danger alert-dismissible fade show" role="alert" th:if="${hasError}">
             <i class="bi bi-exclamation-triangle me-2"></i>
             <span th:text="${errorMessage}"></span>
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

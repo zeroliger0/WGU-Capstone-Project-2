@@ -3,11 +3,13 @@ package com.artspirationbyaqsa.service;
 import com.artspirationbyaqsa.model.BookingRequest;
 import com.artspirationbyaqsa.repository.BookingRequestRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Booking service extending BaseService (Inheritance)
@@ -16,7 +18,10 @@ import java.util.List;
 @Service
 public class BookingService extends BaseService<BookingRequest> {
 
+
+
     private final BookingRequestRepository bookingRepository;
+
 
     @Autowired
     public BookingService(BookingRequestRepository bookingRepository) {
@@ -26,8 +31,15 @@ public class BookingService extends BaseService<BookingRequest> {
 
     // Polymorphic implementation of search method
     @Override
-    public Page<BookingRequest> search(String query, Pageable pageable) {
-        return bookingRepository.searchBookings(query, null, null, null, pageable);
+    public Page<BookingRequest> search(String q, Pageable pageable) {
+        return (q == null || q.isBlank()) ? bookingRepository.findAll(pageable) : bookingRepository.findAll(pageable);
+        // (Optional) later: implement real filtering in the repository
+    }
+
+    /** Convenience so controllers can call bookingService.getOrThrow(id). */
+    public BookingRequest getOrThrow(Long id) {
+        return findById(id).orElseThrow(() ->
+                new jakarta.persistence.EntityNotFoundException("BookingRequest " + id + " not found"));
     }
 
     // Advanced search with multiple criteria
@@ -67,11 +79,11 @@ public class BookingService extends BaseService<BookingRequest> {
         }
     }
 
+    /** For “Confirm”/“Cancel” actions. */
     public BookingRequest updateStatus(Long id, BookingRequest.BookingStatus status) {
-        BookingRequest booking = findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
-        booking.setStatus(status);
-        return save(booking);
+        BookingRequest br = getOrThrow(id);
+        br.setStatus(status);
+        return save(br);
     }
 
     public long countByStatus(BookingRequest.BookingStatus status) {
@@ -81,4 +93,26 @@ public class BookingService extends BaseService<BookingRequest> {
     public long countUpcomingBookings() {
         return bookingRepository.countUpcomingBookings();
     }
+
+    @Transactional
+    public BookingRequest confirm(Long id) {
+        return updateStatus(id, BookingRequest.BookingStatus.CONFIRMED);
+    }
+
+    @Transactional
+    public BookingRequest cancel(Long id) {
+        return updateStatus(id, BookingRequest.BookingStatus.CANCELLED);
+    }
+
+    @Transactional
+    public void remove(Long id) {
+        deleteById(id);
+    }
+
+    /** Match your controller’s delete(id) call; delegates to BaseService.deleteById(id). */
+    public void delete(Long id) {
+        deleteById(id);
+    }
+
+
 }

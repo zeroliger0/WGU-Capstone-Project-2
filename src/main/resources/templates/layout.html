@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${pageTitle} ?: 'Artspiration by Aqsa'">Artspiration by Aqsa</title>
@@ -179,17 +178,12 @@
 </nav>
 
 <!-- Flash Messages -->
-<div class="container mt-3" th:if="${successMessage or errorMessage}">
-    <div class="alert alert-success alert-dismissible fade show" role="alert" th:if="${successMessage}">
-        <i class="bi bi-check-circle me-2"></i>
-        <span th:text="${successMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-    <div class="alert alert-danger alert-dismissible fade show" role="alert" th:if="${errorMessage}">
-        <i class="bi bi-exclamation-triangle me-2"></i>
-        <span th:text="${errorMessage}"></span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
+<div th:if="${!#strings.isEmpty(successMessage) or !#strings.isEmpty(errorMessage)}">
+    <div class="alert alert-success" th:if="${!#strings.isEmpty(successMessage)}"
+         th:text="${successMessage}"></div>
+
+    <div class="alert alert-danger" th:if="${!#strings.isEmpty(errorMessage)}"
+         th:text="${errorMessage}"></div>
 </div>
 
 <!-- Main Content -->
@@ -239,7 +233,7 @@
         </div>
         <hr class="my-4">
         <div class="text-center">
-            <p class="mb-0">&copy; <span th:text="${#dates.year(#dates.createNow())}">2025</span> Artspiration by Aqsa. All rights reserved.</p>
+            <p class="mb-0">&copy; <span th:text="${#temporals.format(#temporals.createNow(), 'yyyy')}">2025</span> Artspiration by Aqsa. All rights reserved.</p>
         </div>
     </div>
 </footer>

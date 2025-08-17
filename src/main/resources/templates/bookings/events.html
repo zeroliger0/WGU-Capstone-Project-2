@@ -178,7 +178,7 @@
                                     <div class="col-md-6">
                                         <label for="eventDate" class="form-label">Event Date *</label>
                                         <input type="date" class="form-control" id="eventDate"
-                                               th:field="*{eventDate}" th:min="${#dates.format(#dates.createNow(), 'yyyy-MM-dd')}">
+                                               th:field="*{eventDate}" th:min="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
                                         <div class="text-danger small" th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}"></div>
                                     </div>
                                 </div>

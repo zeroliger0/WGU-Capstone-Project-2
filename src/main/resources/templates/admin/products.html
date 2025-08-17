@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{admin/layout}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
 <head>
     <title>Manage Products - Admin</title>
 </head>
@@ -11,7 +11,7 @@
             <h1 class="h3 mb-0">Manage Products</h1>
             <p class="text-muted">Add, edit, and manage your artwork catalog</p>
         </div>
-        <a href="/admin/products/add" class="btn btn-primary">
+        <a th:href="@{/admin/products/new}" class="btn btn-primary">
             <i class="bi bi-plus-lg me-2"></i>Add New Product
         </a>
     </div>
@@ -66,9 +66,9 @@
             <div class="d-flex justify-content-between align-items-center">
                 <h5 class="card-title mb-0">
                     Products
-                    <span class="badge bg-secondary" th:if="${products != null}" th:text="'(' + ${products.totalElements} + ' total)'">
-                            (0 total)
-                        </span>
+                    <span class="badge bg-secondary"
+                          th:if="${products != null}"
+                          th:text="|(${products.totalElements} total)|">(0 total)</span>
                 </h5>
                 <div class="btn-group">
                     <button class="btn btn-outline-primary btn-sm" onclick="selectAll()">
@@ -116,7 +116,7 @@
                             <span class="badge bg-primary" th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
                         </td>
                         <td>
-                            <span class="fw-medium" th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                            <span class="fw-medium" th:text="|${#numbers.formatDecimal(product.price, 1, 2)}|">$0.00</span>
                         </td>
                         <td>
                             <span th:if="${product.isAvailable}" class="badge bg-success">Available</span>
@@ -127,19 +127,20 @@
                         </td>
                         <td>
                             <div class="btn-group btn-group-sm">
-                                <a th:href="@{/admin/products/edit/{id}(id=${product.id})}"
-                                   class="btn btn-outline-primary" title="Edit Product">
+                                <a th:href="@{/admin/products/{id}/edit(id=${product.id})}"
+                                   class="btn btn-outline-primary" title="Edit">
                                     <i class="bi bi-pencil"></i>
                                 </a>
                                 <a th:href="@{/products/{id}(id=${product.id})}"
-                                   class="btn btn-outline-info" title="View Product" target="_blank">
+                                   class="btn btn-outline-info" title="View" target="_blank">
                                     <i class="bi bi-eye"></i>
                                 </a>
-                                <button type="button" class="btn btn-sm btn-danger delete-btn"
-                                        th:attr="data-id=${product.id},
-                                                data-title=${product.title},
-                                                data-url=@{/admin/products/delete/{id}(id=${product.id})}">
-                                    Delete
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm"
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                        th:attr="data-id=${product.id},data-title=${product.title}"
+                                        onclick="prepDelete(this)">
+                                    <i class="bi bi-trash"></i>
                                 </button>
                                 <script>
                                     document.addEventListener('click', (e) => {
@@ -162,13 +163,15 @@
             <div th:if="${products == null or !products.hasContent()}" class="text-center py-5">
                 <i class="bi bi-box display-1 text-muted mb-3"></i>
                 <h4 class="text-muted mb-3">No products found</h4>
-                <p class="text-muted mb-4" th:if="${query != null and !#strings.isEmpty(query)}" th:text="'No products match your search for &quot;' + ${query} + '&quot;'">
+                <p class="text-muted mb-4"
+                   th:if="${query != null and !#strings.isEmpty(query)}"
+                   th:text="|No products match your search for &quot;${query}&quot;|">
                     No products match your search criteria
                 </p>
                 <p class="text-muted mb-4" th:if="${query == null or #strings.isEmpty(query)}">
                     No products have been added yet
                 </p>
-                <a href="/admin/products/add" class="btn btn-primary">
+                <a th:href="@{/admin/products/new}" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-2"></i>Add Your First Product
                 </a>
             </div>
@@ -239,23 +242,22 @@
 </div>
 
 <!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1">
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title">Confirm Delete</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <p>Are you sure you want to delete the product "<span id="deleteProductTitle"></span>"?</p>
-                <p class="text-danger"><strong>This action cannot be undone.</strong></p>
+                <p class="text-danger mb-0"><strong>This action cannot be undone.</strong></p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form id="deleteForm" method="post" style="display: inline;">
-                    <button type="submit" class="btn btn-danger">
-                        <i class="bi bi-trash me-1"></i>Delete Product
-                    </button>
+                <form th:action="@{/admin/products/{id}/delete(id=${p.id})}" method="post">
+                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+                    <button type="submit" class="btn btn-danger">Delete</button>
                 </form>
             </div>
         </div>
@@ -263,6 +265,14 @@
 </div>
 
 <script>
+    function prepDelete(btn) {
+        const id = btn.getAttribute('data-id');
+        const title = btn.getAttribute('data-title') || '';
+        document.getElementById('deleteProductTitle').textContent = title;
+        const form = document.getElementById('deleteForm');
+        form.setAttribute('action', '/admin/products/' + id + '/delete');
+    }
+
     // Delete confirmation
     function confirmDelete(productId, productTitle) {
         document.getElementById('deleteProductTitle').textContent = productTitle;
@@ -363,6 +373,28 @@
             checkbox.addEventListener('change', updateBulkActions);
         });
     });
+</script>
+
+<form id="deleteForm" method="post">
+    <input type="hidden" th:if="${_csrf != null}"
+           th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <button type="submit" class="btn btn-danger">Delete</button>
+</form>
+
+<script>
+    function prepDelete(btn) {
+        const id = btn.getAttribute('data-id');
+        const title = btn.getAttribute('data-title') || '';
+        document.getElementById('deleteProductTitle').textContent = title;
+
+        // Point the form to the controller’s delete endpoint:
+        // If your controller uses POST /admin/products/{id}/delete (recommended for simplicity):
+        document.getElementById('deleteForm').setAttribute('action', '/admin/products/' + id + '/delete');
+
+        // If instead you implemented DELETE /admin/products/{id}, then use:
+        // document.getElementById('deleteForm').setAttribute('action', '/admin/products/' + id);
+        // and include a hidden <input name="_method" value="delete"> inside the form.
+    }
 </script>
 </body>
 </html>
