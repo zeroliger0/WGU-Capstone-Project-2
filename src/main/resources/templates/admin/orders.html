@@ -33,10 +33,12 @@
             <td th:text="${order.createdAt != null ? #temporals.format(order.createdAt, 'MMM dd, yyyy HH:mm') : '—'}">Aug 16, 2025 15:31</td>
             <td class="text-end">
                 <a class="btn btn-sm btn-outline-primary" th:href="@{|/admin/orders/${order.id}|}">View</a>
-                <a class="btn btn-sm btn-outline-danger"
-                   th:href="@{|/admin/orders/delete/${order.id}|}"
-                   data-id="${order.id}" data-name="${order.customerName}"
-                   onclick="return confirmDelete(this);">Delete</a>
+
+                <form id="deleteOrderForm"
+                      th:action="@{'/admin/orders/' + ${order.id} + '/delete'}"
+                      method="post">
+                    <button type="submit" class="btn btn-danger">Yes, delete</button>
+                </form>
             </td>
         </tr>
         <tr th:if="${#lists.isEmpty(orders)}">

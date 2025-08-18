@@ -1,8 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout}">
 <head>
     <title>Manage Products - Admin</title>
 </head>
+
+<!-- Add this back with manual CSRF handling -->
+<input type="hidden" th:if="${csrfToken}" name="_csrf" th:value="${csrfToken}" style="display: none;">
+
 <body>
 <div layout:fragment="content">
     <!-- Page Header -->
@@ -14,6 +21,18 @@
         <a th:href="@{/admin/products/new}" class="btn btn-primary">
             <i class="bi bi-plus-lg me-2"></i>Add New Product
         </a>
+    </div>
+
+
+
+    <!-- Alerts (optional flash messages) -->
+    <div th:if="${param.saved}" class="alert alert-success alert-dismissible fade show" role="alert">
+        Product saved successfully.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <div th:if="${param.deleted}" class="alert alert-success alert-dismissible fade show" role="alert">
+        Product deleted.
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
 
     <!-- Search and Filters -->
@@ -71,30 +90,31 @@
                           th:text="|(${products.totalElements} total)|">(0 total)</span>
                 </h5>
                 <div class="btn-group">
-                    <button class="btn btn-outline-primary btn-sm" onclick="selectAll()">
+                    <button class="btn btn-outline-primary btn-sm" type="button" id="selectAllBtn">
                         <i class="bi bi-check-square me-1"></i>Select All
                     </button>
-                    <button class="btn btn-outline-secondary btn-sm" onclick="exportProducts()">
+                    <button class="btn btn-outline-secondary btn-sm" type="button" id="exportBtn">
                         <i class="bi bi-download me-1"></i>Export CSV
                     </button>
                 </div>
             </div>
         </div>
+
         <div class="card-body p-0">
             <div th:if="${products != null and products.hasContent()}" class="table-responsive">
                 <table class="table table-hover mb-0">
                     <thead class="table-light">
                     <tr>
                         <th width="50">
-                            <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll()">
+                            <input type="checkbox" id="selectAllCheckbox">
                         </th>
                         <th width="80">Image</th>
                         <th>Title</th>
                         <th width="120">Category</th>
                         <th width="100">Price</th>
                         <th width="100">Status</th>
-                        <th width="120">Created</th>
-                        <th width="150">Actions</th>
+                        <th width="140">Created</th>
+                        <th width="160">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -103,27 +123,34 @@
                             <input type="checkbox" class="product-checkbox" th:value="${product.id}">
                         </td>
                         <td>
-                            <img th:src="${product.imageUrl != null ? product.imageUrl : '/images/no-image.png'}" th:alt="${product.title}"
-                                 class="rounded" style="width: 50px; height: 50px; object-fit: cover;">
+                            <img th:src="${product.imageUrl != null ? product.imageUrl : '/images/no-image.png'}"
+                                 th:alt="${product.title}"
+                                 class="rounded" style="width:50px;height:50px;object-fit:cover;">
                         </td>
                         <td>
                             <div>
                                 <div class="fw-medium" th:text="${product.title}">Product Title</div>
-                                <small class="text-muted" th:text="${#strings.abbreviate(product.description, 50)}">Description...</small>
+                                <small class="text-muted"
+                                       th:text="${#strings.abbreviate(product.description, 60)}">Description…</small>
                             </div>
                         </td>
                         <td>
-                            <span class="badge bg-primary" th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
+                            <span class="badge bg-primary"
+                                  th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
                         </td>
                         <td>
-                            <span class="fw-medium" th:text="|${#numbers.formatDecimal(product.price, 1, 2)}|">$0.00</span>
+                            <span class="fw-medium"
+                                  th:text="|${#numbers.formatDecimal(product.price, 1, 2)}|">$0.00</span>
                         </td>
                         <td>
                             <span th:if="${product.isAvailable}" class="badge bg-success">Available</span>
                             <span th:if="${!product.isAvailable}" class="badge bg-danger">Sold Out</span>
                         </td>
                         <td>
-                            <small class="text-muted" th:text="${product.createdAt != null ? #temporals.format(product.createdAt, 'MMM dd, yyyy') : ''}">Date</small>
+                            <small class="text-muted"
+                                   th:text="${product.createdAt != null ? #temporals.format(product.createdAt, 'MMM dd, yyyy') : ''}">
+                                Date
+                            </small>
                         </td>
                         <td>
                             <div class="btn-group btn-group-sm">
@@ -135,23 +162,14 @@
                                    class="btn btn-outline-info" title="View" target="_blank">
                                     <i class="bi bi-eye"></i>
                                 </a>
+                                <!-- Delete trigger -->
                                 <button type="button"
-                                        class="btn btn-outline-danger btn-sm"
-                                        data-bs-toggle="modal" data-bs-target="#deleteModal"
-                                        th:attr="data-id=${product.id},data-title=${product.title}"
-                                        onclick="prepDelete(this)">
-                                    <i class="bi bi-trash"></i>
+                                        class="btn btn-outline-danger delete-product-btn"
+                                        title="Delete"
+                                        th:data-product-id="${product.id}"
+                                        th:data-product-title="${product.title}">
+                                    <i class="bi bi-trash3"></i>
                                 </button>
-                                <script>
-                                    document.addEventListener('click', (e) => {
-                                        const btn = e.target.closest('.delete-btn');
-                                        if (!btn) return;
-                                        const title = btn.dataset.title;
-                                        if (confirm('Delete "' + title + '"?')) {
-                                            window.location.href = btn.dataset.url;
-                                        }
-                                    });
-                                </script>
                             </div>
                         </td>
                     </tr>
@@ -166,10 +184,10 @@
                 <p class="text-muted mb-4"
                    th:if="${query != null and !#strings.isEmpty(query)}"
                    th:text="|No products match your search for &quot;${query}&quot;|">
-                    No products match your search criteria
+                    No products match your search criteria.
                 </p>
                 <p class="text-muted mb-4" th:if="${query == null or #strings.isEmpty(query)}">
-                    No products have been added yet
+                    No products have been added yet.
                 </p>
                 <a th:href="@{/admin/products/new}" class="btn btn-primary">
                     <i class="bi bi-plus-lg me-2"></i>Add Your First Product
@@ -182,7 +200,8 @@
             <nav aria-label="Products pagination">
                 <ul class="pagination justify-content-center mb-0">
                     <li class="page-item" th:classappend="${!products.hasPrevious()} ? 'disabled'">
-                        <a class="page-link" th:href="@{/admin/products(page=${products.number - 1}, query=${query}, category=${category}, available=${available})}">
+                        <a class="page-link"
+                           th:href="@{/admin/products(page=${products.number - 1}, query=${query}, category=${category}, available=${available})}">
                             <i class="bi bi-chevron-left"></i>
                         </a>
                     </li>
@@ -191,12 +210,15 @@
                         class="page-item"
                         th:classappend="${pageNum == products.number} ? 'active'">
                         <a class="page-link"
-                           th:href="@{/admin/products(page=${pageNum}, query=${query}, category=${category}, available=${available})}"
-                           th:text="${pageNum + 1}">1</a>
+                           th:text="${pageNum + 1}"
+                           th:href="@{/admin/products(page=${pageNum}, query=${query}, category=${category}, available=${available})}">
+                            1
+                        </a>
                     </li>
 
                     <li class="page-item" th:classappend="${!products.hasNext()} ? 'disabled'">
-                        <a class="page-link" th:href="@{/admin/products(page=${products.number + 1}, query=${query}, category=${category}, available=${available})}">
+                        <a class="page-link"
+                           th:href="@{/admin/products(page=${products.number + 1}, query=${query}, category=${category}, available=${available})}">
                             <i class="bi bi-chevron-right"></i>
                         </a>
                     </li>
@@ -213,7 +235,7 @@
     </div>
 
     <!-- Bulk Actions Panel -->
-    <div class="card mt-4" id="bulkActionsPanel" style="display: none;">
+    <div class="card mt-4" id="bulkActionsPanel" style="display:none;">
         <div class="card-body">
             <h6 class="card-title">Bulk Actions</h6>
             <div class="row g-3 align-items-end">
@@ -227,7 +249,7 @@
                     </select>
                 </div>
                 <div class="col-md-3">
-                    <button type="button" class="btn btn-warning" onclick="applyBulkAction()">
+                    <button type="button" class="btn btn-warning" id="applyBulkBtn">
                         <i class="bi bi-lightning me-1"></i>Apply to Selected
                     </button>
                 </div>
@@ -241,160 +263,117 @@
     </div>
 </div>
 
-<!-- Delete Confirmation Modal -->
-<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Confirm Delete</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <p>Are you sure you want to delete the product "<span id="deleteProductTitle"></span>"?</p>
-                <p class="text-danger mb-0"><strong>This action cannot be undone.</strong></p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                <form th:action="@{/admin/products/{id}/delete(id=${p.id})}" method="post">
-                    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-                    <button type="submit" class="btn btn-danger">Delete</button>
-                </form>
-            </div>
-        </div>
-    </div>
+<!-- Delete Confirmation Modal (uses Bootstrap 5 data API) -->
+<!-- Simple Modal without Bootstrap data attributes -->
+
+<!-- Page JS (no manual Modal construction; rely on data attributes) -->
+<div layout:fragment="scripts">
+    <script>
+        console.log('Products page script loaded');
+
+        document.addEventListener('DOMContentLoaded', function () {
+            console.log('Products DOM ready');
+
+            // Check if delete buttons exist
+            const deleteButtons = document.querySelectorAll('.delete-product-btn');
+            console.log('Found', deleteButtons.length, 'delete buttons');
+
+            // Your bulk functionality (keep as is)
+            const selectAllCheckbox = document.getElementById('selectAllCheckbox');
+            const bulkPanel = document.getElementById('bulkActionsPanel');
+            const selectedCount = document.getElementById('selectedCount');
+
+            function selectedBoxes() {
+                return Array.from(document.querySelectorAll('.product-checkbox:checked'));
+            }
+
+            function updateBulk() {
+                const count = selectedBoxes().length;
+                if (selectedCount) selectedCount.textContent = count;
+                if (bulkPanel) bulkPanel.style.display = count > 0 ? 'block' : 'none';
+            }
+
+            // Toggle all functionality
+            const selectAllBtn = document.getElementById('selectAllBtn');
+            if (selectAllBtn) {
+                selectAllBtn.addEventListener('click', function () {
+                    const boxes = document.querySelectorAll('.product-checkbox');
+                    const allChecked = Array.from(boxes).every(cb => cb.checked);
+                    boxes.forEach(cb => cb.checked = !allChecked);
+                    if (selectAllCheckbox) selectAllCheckbox.checked = !allChecked;
+                    updateBulk();
+                });
+            }
+
+            if (selectAllCheckbox) {
+                selectAllCheckbox.addEventListener('change', function () {
+                    const boxes = document.querySelectorAll('.product-checkbox');
+                    boxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
+                    updateBulk();
+                });
+            }
+
+            document.querySelectorAll('.product-checkbox').forEach(cb => {
+                cb.addEventListener('change', updateBulk);
+            });
+
+            // Export CSV
+            const exportBtn = document.getElementById('exportBtn');
+            if (exportBtn) {
+                exportBtn.addEventListener('click', function () {
+                    window.open('/admin/products/export?format=csv', '_blank');
+                });
+            }
+
+            // Bulk apply
+            const applyBulkBtn = document.getElementById('applyBulkBtn');
+            if (applyBulkBtn) {
+                applyBulkBtn.addEventListener('click', async function () {
+                    const bulkAction = document.getElementById('bulkAction');
+                    const action = bulkAction ? bulkAction.value : '';
+                    const ids = selectedBoxes().map(cb => cb.value);
+
+                    if (!ids.length) {
+                        alert('Please select at least one product');
+                        return;
+                    }
+                    if (!action) {
+                        alert('Please select an action');
+                        return;
+                    }
+
+                    if (action === 'delete') {
+                        if (!confirm(`Delete ${ids.length} selected products? This cannot be undone.`)) return;
+
+                        try {
+                            for (const id of ids) {
+                                const csrfToken = document.querySelector('input[name="_csrf"]');
+                                await fetch(`/admin/products/${id}/delete`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/x-www-form-urlencoded',
+                                    },
+                                    body: new URLSearchParams({
+                                        '_csrf': csrfToken ? csrfToken.value : ''
+                                    })
+                                });
+                            }
+                            location.reload();
+                        } catch (error) {
+                            console.error('Bulk delete error:', error);
+                            alert('Error during bulk delete. Please try again.');
+                        }
+                    } else {
+                        const makeAvailable = (action === 'available');
+                        alert(`Bulk status update to ${makeAvailable ? 'Available' : 'Unavailable'} — TODO: implement endpoint`);
+                    }
+                });
+            }
+
+            console.log('Products page setup complete');
+        });
+    </script>
 </div>
 
-<script>
-    function prepDelete(btn) {
-        const id = btn.getAttribute('data-id');
-        const title = btn.getAttribute('data-title') || '';
-        document.getElementById('deleteProductTitle').textContent = title;
-        const form = document.getElementById('deleteForm');
-        form.setAttribute('action', '/admin/products/' + id + '/delete');
-    }
-
-    // Delete confirmation
-    function confirmDelete(productId, productTitle) {
-        document.getElementById('deleteProductTitle').textContent = productTitle;
-        document.getElementById('deleteForm').action = '/admin/products/delete/' + productId;
-        new bootstrap.Modal(document.getElementById('deleteModal')).show();
-    }
-
-    // Select all functionality
-    function selectAll() {
-        const checkboxes = document.querySelectorAll('.product-checkbox');
-        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
-        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
-
-        checkboxes.forEach(cb => cb.checked = !allChecked);
-        selectAllCheckbox.checked = !allChecked;
-        updateBulkActions();
-    }
-
-    function toggleSelectAll() {
-        const selectAllCheckbox = document.getElementById('selectAllCheckbox');
-        const checkboxes = document.querySelectorAll('.product-checkbox');
-
-        checkboxes.forEach(cb => cb.checked = selectAllCheckbox.checked);
-        updateBulkActions();
-    }
-
-    // Update bulk actions panel
-    function updateBulkActions() {
-        const selectedCheckboxes = document.querySelectorAll('.product-checkbox:checked');
-        const bulkPanel = document.getElementById('bulkActionsPanel');
-        const selectedCount = document.getElementById('selectedCount');
-
-        selectedCount.textContent = selectedCheckboxes.length;
-
-        if (selectedCheckboxes.length > 0) {
-            bulkPanel.style.display = 'block';
-        } else {
-            bulkPanel.style.display = 'none';
-        }
-    }
-
-    // Apply bulk action
-    function applyBulkAction() {
-        const selectedCheckboxes = document.querySelectorAll('.product-checkbox:checked');
-        const action = document.getElementById('bulkAction').value;
-
-        if (selectedCheckboxes.length === 0) {
-            alert('Please select at least one product');
-            return;
-        }
-
-        if (!action) {
-            alert('Please select an action');
-            return;
-        }
-
-        const productIds = Array.from(selectedCheckboxes).map(cb => cb.value);
-
-        if (action === 'delete') {
-            if (confirm(`Are you sure you want to delete ${productIds.length} selected products? This action cannot be undone.`)) {
-                // Handle bulk delete
-                bulkDelete(productIds);
-            }
-        } else {
-            // Handle bulk status update
-            bulkUpdateStatus(productIds, action === 'available');
-        }
-    }
-
-    function bulkDelete(productIds) {
-        // For now, delete one by one (in a real app, you'd have a bulk delete endpoint)
-        productIds.forEach(id => {
-            fetch(`/admin/products/delete/${id}`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                }
-            }).then(() => {
-                location.reload();
-            });
-        });
-    }
-
-    function bulkUpdateStatus(productIds, available) {
-        // This would require a bulk update endpoint in the controller
-        alert(`Bulk status update for ${productIds.length} products to ${available ? 'Available' : 'Unavailable'} - Feature coming soon!`);
-    }
-
-    // Export functionality
-    function exportProducts() {
-        window.open('/admin/products/export?format=csv', '_blank');
-    }
-
-    // Add event listeners when page loads
-    document.addEventListener('DOMContentLoaded', function() {
-        // Add change listeners to all product checkboxes
-        document.querySelectorAll('.product-checkbox').forEach(checkbox => {
-            checkbox.addEventListener('change', updateBulkActions);
-        });
-    });
-</script>
-
-<form id="deleteForm" method="post">
-    <input type="hidden" th:if="${_csrf != null}"
-           th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-    <button type="submit" class="btn btn-danger">Delete</button>
-</form>
-
-<script>
-    function prepDelete(btn) {
-        const id = btn.getAttribute('data-id');
-        const title = btn.getAttribute('data-title') || '';
-        document.getElementById('deleteProductTitle').textContent = title;
-
-        // Point the form to the controller’s delete endpoint:
-        // If your controller uses POST /admin/products/{id}/delete (recommended for simplicity):
-        document.getElementById('deleteForm').setAttribute('action', '/admin/products/' + id + '/delete');
-
-        // If instead you implemented DELETE /admin/products/{id}, then use:
-        // document.getElementById('deleteForm').setAttribute('action', '/admin/products/' + id);
-        // and include a hidden <input name="_method" value="delete"> inside the form.
-    }
-</script>
 </body>
 </html>

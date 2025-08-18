@@ -67,17 +67,17 @@ public class Order extends BaseEntity {
         this.quantity = quantity;
         this.shippingAddress = shippingAddress;
         this.status = OrderStatus.PENDING;
-        this.totalAmount = product.getPrice().multiply(new BigDecimal(quantity));
+        calculateTotalAmount(); // Only call here when we know both product and quantity are set
     }
 
-    // Business logic method
+    // Business logic method - now with null safety
     public void calculateTotalAmount() {
-        if (product != null && quantity != null) {
+        if (product != null && product.getPrice() != null && quantity != null) {
             this.totalAmount = product.getPrice().multiply(new BigDecimal(quantity));
         }
     }
 
-    // Getters and Setters (Encapsulation)
+    // Getters and Setters (Encapsulation) - REMOVED automatic calculation
     public String getCustomerName() {
         return customerName;
     }
@@ -108,7 +108,7 @@ public class Order extends BaseEntity {
 
     public void setProduct(Product product) {
         this.product = product;
-        calculateTotalAmount();
+        // Don't automatically calculate here - do it explicitly when needed
     }
 
     public Integer getQuantity() {
@@ -117,7 +117,7 @@ public class Order extends BaseEntity {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
-        calculateTotalAmount();
+        // Don't automatically calculate here - do it explicitly when needed
     }
 
     public BigDecimal getTotalAmount() {

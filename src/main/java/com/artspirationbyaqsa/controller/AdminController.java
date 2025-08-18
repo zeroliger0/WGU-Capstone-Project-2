@@ -1,12 +1,10 @@
 package com.artspirationbyaqsa.controller;
 
 import com.artspirationbyaqsa.model.BookingRequest;
+import com.artspirationbyaqsa.model.CustomArtworkRequest;
 import com.artspirationbyaqsa.model.Order;
 import com.artspirationbyaqsa.model.Product;
-import com.artspirationbyaqsa.service.BookingService;
-import com.artspirationbyaqsa.service.OrderService;
-import com.artspirationbyaqsa.service.ProductService;
-import com.artspirationbyaqsa.service.ReportService;
+import com.artspirationbyaqsa.service.*;
 import org.springframework.validation.BindingResult;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,14 +36,19 @@ public class AdminController {
     private final OrderService orderService;
     private final BookingService bookingService;
     private final ReportService reportService;
+    private final CustomArtworkService customArtworkService;
+    private final EmailService emailService;
 
     @Autowired
     public AdminController(ProductService productService, OrderService orderService,
-                           BookingService bookingService, ReportService reportService) {
+                           BookingService bookingService, ReportService reportService,
+                           CustomArtworkService customArtworkService, EmailService emailService) {
         this.productService = productService;
         this.orderService = orderService;
         this.bookingService = bookingService;
         this.reportService = reportService;
+        this.customArtworkService = customArtworkService;
+        this.emailService = emailService;
     }
 
     @GetMapping("")
@@ -59,13 +62,16 @@ public class AdminController {
         model.addAttribute("totalProducts", productService.count());
         model.addAttribute("totalOrders", orderService.count());
         model.addAttribute("totalBookings", bookingService.count());
+        model.addAttribute("totalCustomRequests", customArtworkService.count());
         model.addAttribute("pendingOrders", orderService.countByStatus(Order.OrderStatus.PENDING));
         model.addAttribute("pendingBookings", bookingService.countByStatus(BookingRequest.BookingStatus.PENDING));
+        model.addAttribute("pendingCustomRequests", customArtworkService.countByStatus(CustomArtworkRequest.CustomRequestStatus.PENDING));
 
         // Recent orders and bookings
         Pageable recentPageable = PageRequest.of(0, 5, Sort.by("createdAt").descending());
         model.addAttribute("recentOrders", orderService.findAll(recentPageable).getContent());
         model.addAttribute("recentBookings", bookingService.findAll(recentPageable).getContent());
+        model.addAttribute("recentCustomRequests", customArtworkService.findAll(recentPageable).getContent());
 
         model.addAttribute("pageTitle", "Admin Dashboard - Artspiration by Aqsa");
         return "admin/dashboard";
@@ -211,8 +217,16 @@ public class AdminController {
                                       @RequestParam BookingRequest.BookingStatus status,
                                       RedirectAttributes redirectAttributes) {
         try {
-            bookingService.updateStatus(id, status);
-            redirectAttributes.addFlashAttribute("successMessage", "Booking status updated successfully!");
+            BookingRequest booking = bookingService.updateStatus(id, status);
+
+            // Send confirmation email if status is CONFIRMED
+            if (status == BookingRequest.BookingStatus.CONFIRMED) {
+                emailService.sendBookingConfirmationEmail(booking);
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Booking confirmed and confirmation email sent to " + booking.getCustomerEmail());
+            } else {
+                redirectAttributes.addFlashAttribute("successMessage", "Booking status updated successfully!");
+            }
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("errorMessage", "Error updating booking status: " + e.getMessage());
         }

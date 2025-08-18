@@ -6,11 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+
 import java.util.List;
 
-/**
- * Home page controller
- */
 @Controller
 public class HomeController {
 
@@ -23,8 +21,12 @@ public class HomeController {
 
     @GetMapping("/")
     public String home(Model model) {
-        List<Product> featuredProducts = productService.findFeaturedProducts();
-        model.addAttribute("featuredProducts", featuredProducts);
+        // Only non-CUSTOM items
+        List<Product> featured = productService.findFeaturedPublic(8);
+        model.addAttribute("featured", featured);
+        // Keep old attribute name too, to avoid template changes
+        model.addAttribute("featuredProducts", featured);
+
         model.addAttribute("pageTitle", "Artspiration by Aqsa - Custom Art & Events");
         return "index";
     }

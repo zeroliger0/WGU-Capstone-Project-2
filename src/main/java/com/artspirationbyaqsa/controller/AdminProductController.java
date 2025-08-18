@@ -3,16 +3,20 @@ package com.artspirationbyaqsa.controller;
 import com.artspirationbyaqsa.model.Product;
 import com.artspirationbyaqsa.model.Product.ProductCategory;
 import com.artspirationbyaqsa.service.ProductService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.NoSuchElementException;
 
 @Controller
 @RequestMapping("/admin/products")
@@ -21,13 +25,22 @@ public class AdminProductController {
 
     private final ProductService productService;
 
-    /** LIST (make sure AdminController isn't also mapping GET /admin/products) */
+    /** LIST with CSRF token support */
     @GetMapping
     public String list(@RequestParam(defaultValue = "0") int page,
                        @RequestParam(defaultValue = "10") int size,
-                       Model model) {
+                       Model model,
+                       HttpServletRequest request) {
         Page<Product> products = productService.findPage(PageRequest.of(page, size, Sort.by("createdAt").descending()));
-        model.addAttribute("products", products); // template can use totalElements, totalPages, content, etc.
+        model.addAttribute("products", products);
+
+        // Manually add CSRF token
+        CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
+        if (csrfToken != null) {
+            model.addAttribute("csrfToken", csrfToken.getToken());
+            model.addAttribute("csrfParameterName", csrfToken.getParameterName());
+        }
+
         return "admin/products";
     }
 
@@ -54,7 +67,7 @@ public class AdminProductController {
                 });
     }
 
-    /** SAVE (create or update — single endpoint) */
+    /** SAVE (create or update) */
     @PostMapping
     public String save(@Valid @ModelAttribute("product") Product product,
                        BindingResult br,
@@ -72,9 +85,21 @@ public class AdminProductController {
 
     /** DELETE */
     @PostMapping("/{id}/delete")
-    public String delete(@PathVariable Long id, RedirectAttributes ra) {
-        productService.deleteById(id);
-        ra.addFlashAttribute("successMessage", "Product deleted.");
-        return "redirect:/admin/products";
+    public String deleteProduct(
+            @PathVariable Long id,
+            @RequestParam(value = "page", required = false) Integer page,
+            RedirectAttributes ra) {
+
+        try {
+            productService.deleteById(id);
+            ra.addFlashAttribute("successMessage", "Product deleted.");
+        } catch (NoSuchElementException | org.springframework.dao.EmptyResultDataAccessException ex) {
+            ra.addFlashAttribute("errorMessage", "Product not found or already deleted.");
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            ra.addFlashAttribute("errorMessage", "Cannot delete this product because it is referenced by other data.");
+        }
+
+        // Preserve current page when returning to list
+        return "redirect:/admin/products" + (page != null ? "?page=" + page : "");
     }
 }

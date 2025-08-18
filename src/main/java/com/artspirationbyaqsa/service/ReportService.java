@@ -3,6 +3,7 @@ package com.artspirationbyaqsa.service;
 import com.artspirationbyaqsa.model.BookingRequest;
 import com.artspirationbyaqsa.model.Order;
 import com.artspirationbyaqsa.model.Product;
+import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
@@ -127,7 +128,7 @@ public class ReportService {
     }
 
     public Map<String, Object> generateInventoryReport() {
-        List<Product> products = productService.findAll();
+        List<Product> products = productService.findAll(Pageable.unpaged()).getContent();
 
         Map<String, Object> report = new HashMap<>();
         report.put("title", "Inventory Report - " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy")));

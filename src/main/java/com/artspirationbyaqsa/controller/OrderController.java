@@ -40,6 +40,7 @@ public class OrderController {
         Order order = new Order();
         order.setProduct(product.get());
         order.setQuantity(1);
+        order.calculateTotalAmount(); // Explicitly calculate after setting both product and quantity
 
         model.addAttribute("order", order);
         model.addAttribute("product", product.get());
@@ -63,6 +64,7 @@ public class OrderController {
                 bindingResult.rejectValue("product", "error.product", "Product is not available");
             } else {
                 order.setProduct(product.get());
+                order.calculateTotalAmount(); // Calculate after setting the product
             }
         }
 
@@ -73,9 +75,9 @@ public class OrderController {
         }
 
         try {
-            // Set default status and calculate total
+            // Set default status and ensure total is calculated
             order.setStatus(Order.OrderStatus.PENDING);
-            order.calculateTotalAmount();
+            order.calculateTotalAmount(); // Final calculation before saving
 
             Order savedOrder = orderService.save(order);
             redirectAttributes.addFlashAttribute("successMessage",

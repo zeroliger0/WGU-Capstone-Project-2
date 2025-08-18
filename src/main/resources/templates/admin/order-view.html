@@ -1,0 +1,67 @@
+<!-- src/main/resources/templates/admin/order-view.html -->
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Order Details</title>
+</head>
+<body>
+<div layout:fragment="content" class="container py-4">
+
+    <h1 class="mb-4">
+        Order #<span th:text="${order.id}">ID</span>
+    </h1>
+
+    <dl class="row">
+        <dt class="col-sm-3">Customer</dt>
+        <dd class="col-sm-9" th:text="${order.customerName}">Name</dd>
+
+        <dt class="col-sm-3">Email</dt>
+        <dd class="col-sm-9" th:text="${order.customerEmail}">email@example.com</dd>
+
+        <dt class="col-sm-3">Phone</dt>
+        <dd class="col-sm-9" th:text="${order.customerPhone}">555-1234</dd>
+
+        <dt class="col-sm-3">Shipping Address</dt>
+        <dd class="col-sm-9" th:text="${order.shippingAddress}">Address</dd>
+
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9" th:text="${order.status}">PENDING</dd>
+
+        <dt class="col-sm-3">Quantity</dt>
+        <dd class="col-sm-9" th:text="${order.quantity}">1</dd>
+
+        <dt class="col-sm-3">Total</dt>
+        <dd class="col-sm-9" th:text="${order.totalAmount}">0.00</dd>
+
+        <dt class="col-sm-3">Product</dt>
+        <dd class="col-sm-9">
+            <span th:text="${order.product != null ? order.product.title : '—'}">Product title</span>
+            <small class="text-muted" th:if="${order.product != null}">
+                (
+                <span th:text="${order.product.category}">Category</span>
+                • $
+                <span th:text="${order.product.price}">0.00</span>
+                )
+            </small>
+        </dd>
+
+        <dt class="col-sm-3">Notes</dt>
+        <dd class="col-sm-9" th:text="${order.notes}">—</dd>
+    </dl>
+
+    <a class="btn btn-secondary" th:href="@{/admin/orders}">Back</a>
+
+    <form th:action="@{|/admin/orders/${order.id}/delete|}" method="post" class="d-inline"
+          onsubmit="return confirm('Delete this order?');">
+        <!-- Only include CSRF token if available -->
+        <input type="hidden" th:if="${_csrf != null}"
+               th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+        <button type="submit" class="btn btn-danger">Delete</button>
+    </form>
+
+</div>
+</body>
+</html>

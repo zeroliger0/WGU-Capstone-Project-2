@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout}">
+<head>
+    <title>Manage Custom Art Requests - Admin</title>
+</head>
+
+<body>
+<div layout:fragment="content">
+    <!-- Page Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-0">Custom Art Requests</h1>
+            <p class="text-muted">Manage custom artwork requests and quotes</p>
+        </div>
+        <a th:href="@{/admin/dashboard}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-2"></i>Back to Dashboard
+        </a>
+    </div>
+
+    <!-- Alerts -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" th:action="@{/admin/custom-requests}">
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="query" class="form-label">Search</label>
+                        <input type="text" class="form-control" id="query" name="query"
+                               th:value="${query}" placeholder="Search by name, email, or description...">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="status" class="form-label">Status</label>
+                        <select class="form-select" id="status" name="status">
+                            <option value="">All Statuses</option>
+                            <option th:each="stat : ${statuses}"
+                                    th:value="${stat}"
+                                    th:text="${#strings.capitalize(#strings.toLowerCase(stat))}"
+                                    th:selected="${stat == status}">Status</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-search me-1"></i>Search
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">&nbsp;</label>
+                        <div class="d-grid">
+                            <a href="/admin/custom-requests" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-clockwise me-1"></i>Clear Filters
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Requests Table -->
+    <div class="card">
+        <div class="card-header bg-transparent border-0">
+            <h5 class="card-title mb-0">
+                Custom Art Requests
+                <span class="badge bg-secondary" th:if="${requests != null}"
+                      th:text="|(${requests.totalElements} total)|">(0 total)</span>
+            </h5>
+        </div>
+
+        <div class="card-body p-0">
+            <div th:if="${requests != null and requests.hasContent()}" class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                    <tr>
+                        <th width="80">ID</th>
+                        <th>Customer</th>
+                        <th>Project Details</th>
+                        <th width="120">Status</th>
+                        <th width="140">Created</th>
+                        <th width="160">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="request : ${requests.content}">
+                        <td>
+                            <span class="badge bg-primary" th:text="'#' + ${request.id}">ID</span>
+                        </td>
+                        <td>
+                            <div class="fw-medium" th:text="${request.fullName}">Customer Name</div>
+                            <small class="text-muted" th:text="${request.email}">email@example.com</small>
+                            <div th:if="${request.phone}">
+                                <small class="text-muted" th:text="${request.phone}">Phone</small>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-medium" th:text="${request.size}">Size</div>
+                            <small class="text-muted"
+                                   th:text="${#strings.abbreviate(request.description, 60)}">Description...</small>
+                            <div th:if="${request.materials != null and !request.materials.isEmpty()}">
+                                <small class="text-muted">
+                                    Materials: <span th:text="${#strings.listJoin(request.materials, ', ')}">Materials</span>
+                                </small>
+                            </div>
+                            <div th:if="${request.neededBy}">
+                                <small class="text-muted">
+                                    Needed by: <span th:text="${#temporals.format(request.neededBy, 'MMM dd, yyyy')}">Date</span>
+                                </small>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${request.status.toString() == 'PENDING'} ? 'bg-warning' :
+                                                 (${request.status.toString() == 'ACCEPTED'} ? 'bg-success' :
+                                                 (${request.status.toString() == 'QUOTED'} ? 'bg-info' :
+                                                 (${request.status.toString() == 'IN_PROGRESS'} ? 'bg-primary' :
+                                                 (${request.status.toString() == 'COMPLETED'} ? 'bg-success' : 'bg-secondary'))))"
+                                  th:text="${#strings.capitalize(#strings.toLowerCase(request.status))}">Status</span>
+                        </td>
+                        <td>
+                            <small class="text-muted"
+                                   th:text="${request.createdAt != null ? #temporals.format(request.createdAt, 'MMM dd, yyyy') : ''}">
+                                Date
+                            </small>
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm">
+                                <a th:href="@{/admin/custom-requests/{id}(id=${request.id})}"
+                                   class="btn btn-outline-primary" title="View Details">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <button type="button"
+                                        class="btn btn-outline-success accept-btn"
+                                        th:if="${request.status.toString() == 'PENDING'}"
+                                        th:data-id="${request.id}"
+                                        title="Accept Request">
+                                    <i class="bi bi-check-lg"></i>
+                                </button>
+                                <button type="button"
+                                        class="btn btn-outline-danger delete-btn"
+                                        th:data-id="${request.id}"
+                                        th:data-name="${request.fullName}"
+                                        title="Delete">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div th:if="${requests == null or !requests.hasContent()}" class="text-center py-5">
+                <i class="bi bi-palette display-1 text-muted mb-3"></i>
+                <h4 class="text-muted mb-3">No custom art requests found</h4>
+                <p class="text-muted mb-4" th:if="${query != null and !#strings.isEmpty(query)}">
+                    No requests match your search criteria.
+                </p>
+                <p class="text-muted mb-4" th:if="${query == null or #strings.isEmpty(query)}">
+                    No custom art requests have been submitted yet.
+                </p>
+            </div>
+        </div>
+
+        <!-- Pagination -->
+        <div class="card-footer bg-transparent" th:if="${requests != null and requests.totalPages > 1}">
+            <nav aria-label="Requests pagination">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item" th:classappend="${!requests.hasPrevious()} ? 'disabled'">
+                        <a class="page-link"
+                           th:href="@{/admin/custom-requests(page=${requests.number - 1}, query=${query}, status=${status})}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+
+                    <li th:each="pageNum : ${#numbers.sequence(0, requests.totalPages - 1)}"
+                        class="page-item"
+                        th:classappend="${pageNum == requests.number} ? 'active'">
+                        <a class="page-link"
+                           th:text="${pageNum + 1}"
+                           th:href="@{/admin/custom-requests(page=${pageNum}, query=${query}, status=${status})}">
+                            1
+                        </a>
+                    </li>
+
+                    <li class="page-item" th:classappend="${!requests.hasNext()} ? 'disabled'">
+                        <a class="page-link"
+                           th:href="@{/admin/custom-requests(page=${requests.number + 1}, query=${query}, status=${status})}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Hidden forms for actions -->
+    <form id="acceptForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+
+    <form id="deleteForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+</div>
+
+<div layout:fragment="scripts">
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Accept request buttons
+            document.querySelectorAll('.accept-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-id');
+                    if (confirm('Accept this custom art request and send confirmation email to the customer?')) {
+                        const form = document.getElementById('acceptForm');
+                        form.action = `/admin/custom-requests/${id}/accept`;
+                        form.submit();
+                    }
+                });
+            });
+
+            // Delete request buttons
+            document.querySelectorAll('.delete-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-id');
+                    const name = this.getAttribute('data-name');
+                    if (confirm(`Delete custom art request from ${name}? This cannot be undone.`)) {
+                        const form = document.getElementById('deleteForm');
+                        form.action = `/admin/custom-requests/${id}/delete`;
+                        form.submit();
+                    }
+                });
+            });
+        });
+    </script>
+</div>
+
+</body>
+</html>

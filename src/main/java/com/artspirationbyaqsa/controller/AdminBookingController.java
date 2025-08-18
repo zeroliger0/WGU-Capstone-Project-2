@@ -1,13 +1,13 @@
 package com.artspirationbyaqsa.controller;
 
 import com.artspirationbyaqsa.model.BookingRequest;
+import com.artspirationbyaqsa.repository.OrderRepository;
 import com.artspirationbyaqsa.service.BookingService;
+import com.artspirationbyaqsa.service.EmailService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 @Controller
@@ -15,48 +15,58 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequiredArgsConstructor
 public class AdminBookingController {
 
+    private final OrderRepository orderRepository;
     private final BookingService bookingService;
+    private final EmailService emailService;
 
     @GetMapping
     public String list(Model model) {
-        model.addAttribute("pageTitle", "Bookings");
         model.addAttribute("bookings", bookingService.findAll());
+        model.addAttribute("pageTitle", "Manage Bookings - Admin");
         return "admin/bookings";
     }
 
     @GetMapping("/{id}")
-    public String view(@PathVariable Long id, Model model) {
-        BookingRequest booking = bookingService.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        model.addAttribute("booking", booking);
-        return "admin/booking-detail"; // <-- must include "admin/"
-    }
-
-    @GetMapping("/{id}/confirm")
-    public String confirm(@PathVariable Long id, RedirectAttributes ra) {
-        bookingService.confirm(id);
-        ra.addFlashAttribute("successMessage", "Booking confirmed.");
-        return "redirect:/admin/bookings";
-    }
-
-    @GetMapping("/delete/{id}") // matches your link
-    public String delete(@PathVariable Long id, RedirectAttributes ra) {
-        bookingService.deleteById(id);
-        ra.addFlashAttribute("successMessage", "Booking deleted.");
-        return "redirect:/admin/bookings";
+    public String view(@PathVariable Long id, Model model, RedirectAttributes ra) {
+        return bookingService.findById(id)
+                .map(booking -> {
+                    model.addAttribute("booking", booking);
+                    model.addAttribute("pageTitle", "Booking #" + id + " - Admin");
+                    return "admin/booking-detail";  // Use the existing template
+                })
+                .orElseGet(() -> {
+                    ra.addFlashAttribute("errorMessage", "Booking not found.");
+                    return "redirect:/admin/bookings";
+                });
     }
 
     @PostMapping("/{id}/confirm")
     public String confirmPost(@PathVariable Long id, RedirectAttributes ra) {
-        bookingService.confirm(id);
-        ra.addFlashAttribute("successMessage", "Booking confirmed.");
-        return "redirect:/admin/bookings/{id}";
+        System.out.println("🚀 Confirm button clicked for booking ID: " + id);
+        try {
+            // Update status to CONFIRMED and send email
+            BookingRequest booking = bookingService.updateStatus(id, BookingRequest.BookingStatus.CONFIRMED);
+            System.out.println("📝 Status updated to: " + booking.getStatus());
+
+            emailService.sendBookingConfirmationEmail(booking);
+
+            ra.addFlashAttribute("successMessage",
+                    "Booking confirmed and confirmation email sent to " + booking.getCustomerEmail());
+        } catch (Exception e) {
+            System.out.println("❌ Error: " + e.getMessage());
+            ra.addFlashAttribute("errorMessage", "Error confirming booking: " + e.getMessage());
+        }
+        return "redirect:/admin/bookings";
     }
 
     @PostMapping("/{id}/delete")
-    public String deletePost(@PathVariable Long id, RedirectAttributes ra) {
-        bookingService.delete(id);
-        ra.addFlashAttribute("successMessage", "Booking deleted.");
+    public String delete(@PathVariable Long id, RedirectAttributes ra) {
+        if (bookingService.findById(id).isPresent()) {
+            bookingService.deleteById(id);
+            ra.addFlashAttribute("successMessage", "Booking deleted.");
+        } else {
+            ra.addFlashAttribute("errorMessage", "Booking not found.");
+        }
         return "redirect:/admin/bookings";
     }
 }
