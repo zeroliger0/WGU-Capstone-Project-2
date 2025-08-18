@@ -90,7 +90,7 @@ import { RouterOutlet } from '@angular/router';
                             </div>
                             <div class="d-flex align-items-center mb-2">
                                 <i class="material-icons me-2">phone</i>
-                                <span>(555) 123-4567</span>
+                                <span>(708) 864-0244</span>
                             </div>
                             <div class="d-flex align-items-center">
                                 <i class="material-icons me-2">location_on</i>

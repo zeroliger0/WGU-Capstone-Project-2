@@ -1,5 +1,6 @@
 package com.artspirationbyaqsa.model;
 
+import com.artspirationbyaqsa.util.GoogleDriveImageUtil;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -48,7 +49,7 @@ public class Product extends BaseEntity {
         this.title = title;
         this.description = description;
         this.price = price;
-        this.imageUrl = imageUrl;
+        this.setImageUrl(imageUrl); // Use setter to trigger URL conversion
         this.category = category;
         this.isAvailable = true;
     }
@@ -82,8 +83,28 @@ public class Product extends BaseEntity {
         return imageUrl;
     }
 
+    /**
+     * Sets the image URL and automatically converts Google Drive URLs to direct image URLs
+     */
     public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
+        this.imageUrl = GoogleDriveImageUtil.convertToDirectImageUrl(imageUrl);
+    }
+
+    /**
+     * Gets the original image URL before any conversion (for editing purposes)
+     */
+    public String getOriginalImageUrl() {
+        return imageUrl;
+    }
+
+    /**
+     * Gets a display-ready image URL with fallback
+     */
+    public String getDisplayImageUrl() {
+        if (imageUrl == null || imageUrl.trim().isEmpty()) {
+            return "/images/no-image.png";
+        }
+        return imageUrl;
     }
 
     public ProductCategory getCategory() {

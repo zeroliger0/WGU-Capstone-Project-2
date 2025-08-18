@@ -1,7 +1,8 @@
 package com.artspirationbyaqsa.service;
 
+import com.artspirationbyaqsa.controller.ContactController.ContactForm;
 import com.artspirationbyaqsa.model.BookingRequest;
-import com.artspirationbyaqsa.model.CustomArtworkRequest;
+import com.artspirationbyaqsa.model.Order;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,193 +11,329 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
+/**
+ * Email service for sending notifications
+ */
 @Service
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final String BUSINESS_EMAIL = "Artspirationbyaqsa@gmail.com";
 
-    @Autowired(required = false)
+    @Autowired
     private JavaMailSender mailSender;
 
-    @Value("${spring.mail.from:noreply@artspirationbyaqsa.com}")
+    @Value("${spring.mail.username}")
     private String fromEmail;
 
-    @Value("${app.admin.email:admin@artspirationbyaqsa.com}")
-    private String adminEmail;
-
+    /**
+     * Send booking confirmation email to customer
+     */
     public void sendBookingConfirmationEmail(BookingRequest booking) {
-        log.info("=== EMAIL DEBUG ===");
-        log.info("Attempting to send booking confirmation email...");
-        log.info("Recipient: {}", booking.getCustomerEmail());
-        log.info("Mail sender configured: {}", mailSender != null);
-
-        if (mailSender == null) {
-            log.warn("Email service not configured. Would send booking confirmation to: {}", booking.getCustomerEmail());
-            log.info("Email content would be:\n{}", buildBookingConfirmationText(booking));
-            return;
-        }
-
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
-            message.setTo(booking.getCustomerEmail());
-            message.setSubject("Booking Confirmed - Artspiration by Aqsa");
-            message.setText(buildBookingConfirmationText(booking));
+            String subject = "Booking Confirmation - " + booking.getEventType() + " Event";
+            String content = String.format("""
+                Dear %s,
+                
+                Your booking has been confirmed! Here are the details:
+                
+                Event Type: %s
+                Date: %s
+                Guests: %d
+                Location: %s
+                Estimated Price: $%.2f
+                
+                We'll contact you soon with further details.
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                """,
+                    booking.getCustomerName(),
+                    booking.getEventType(),
+                    booking.getEventDate(),
+                    booking.getGuestCount(),
+                    booking.getLocation(),
+                    booking.getEstimatedPrice()
+            );
 
-            log.info("Sending email with subject: {}", message.getSubject());
-            log.info("From: {}", fromEmail);
-            log.info("To: {}", booking.getCustomerEmail());
+            sendEmail(booking.getCustomerEmail(), subject, content);
+            log.info("✅ Booking confirmation email sent to {}", booking.getCustomerEmail());
 
-            mailSender.send(message);
-            log.info("✅ Booking confirmation email sent successfully to: {}", booking.getCustomerEmail());
         } catch (Exception e) {
-            log.error("❌ Failed to send booking confirmation email to: {}", booking.getCustomerEmail(), e);
-            log.error("Error details: {}", e.getMessage());
+            log.error("❌ Failed to send booking confirmation email to {}", booking.getCustomerEmail(), e);
+            throw new RuntimeException("Failed to send booking confirmation email", e);
         }
     }
 
-    public void sendCustomArtConfirmationEmail(CustomArtworkRequest request) {
-        if (mailSender == null) {
-            log.warn("Email service not configured. Would send custom art confirmation to: {}", request.getEmail());
-            return;
-        }
-
+    /**
+     * Send contact form email to business
+     */
+    public void sendContactEmail(ContactForm form) {
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
-            message.setTo(request.getEmail());
-            message.setSubject("Custom Art Request Accepted - Artspiration by Aqsa");
-            message.setText(buildCustomArtConfirmationText(request));
+            // Send to business
+            String businessSubject = "Contact Form: " + form.getSubject();
+            String businessContent = String.format("""
+                New contact form submission:
+                
+                Name: %s
+                Email: %s
+                Phone: %s
+                Subject: %s
+                
+                Message:
+                %s
+                
+                ---
+                Sent from Artspiration by Aqsa website
+                Reply directly to this email to respond to the customer.
+                """,
+                    form.getName(),
+                    form.getEmail(),
+                    form.getPhone() != null ? form.getPhone() : "Not provided",
+                    form.getSubject(),
+                    form.getMessage()
+            );
 
-            mailSender.send(message);
-            log.info("Custom art confirmation email sent to: {}", request.getEmail());
+            sendEmailWithReplyTo(BUSINESS_EMAIL, businessSubject, businessContent, form.getEmail());
+            log.info("✅ Contact form email sent to business from {}", form.getEmail());
+
+            // Send confirmation to customer
+            sendContactConfirmationEmail(form);
+
         } catch (Exception e) {
-            log.error("Failed to send custom art confirmation email to: {}", request.getEmail(), e);
+            log.error("❌ Failed to send contact form email from {}", form.getEmail(), e);
+            throw new RuntimeException("Failed to send contact form email", e);
         }
     }
 
-    public void sendCustomArtQuoteEmail(CustomArtworkRequest request, String quoteDetails) {
-        if (mailSender == null) {
-            log.warn("Email service not configured. Would send custom art quote to: {}", request.getEmail());
-            return;
-        }
-
+    /**
+     * Send confirmation email to customer who submitted contact form
+     */
+    private void sendContactConfirmationEmail(ContactForm form) {
         try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
-            message.setTo(request.getEmail());
-            message.setSubject("Custom Art Quote - Artspiration by Aqsa");
-            message.setText(buildCustomArtQuoteText(request, quoteDetails));
+            String subject = "Thank you for contacting Artspiration by Aqsa";
+            String content = String.format("""
+                Dear %s,
+                
+                Thank you for reaching out! I've received your message about "%s" 
+                and will get back to you within 24 hours.
+                
+                If you have any urgent questions, feel free to email me directly 
+                at %s.
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                """,
+                    form.getName(),
+                    form.getSubject(),
+                    BUSINESS_EMAIL
+            );
 
-            mailSender.send(message);
-            log.info("Custom art quote email sent to: {}", request.getEmail());
+            sendEmail(form.getEmail(), subject, content);
+            log.info("✅ Contact confirmation email sent to {}", form.getEmail());
+
         } catch (Exception e) {
-            log.error("Failed to send custom art quote email to: {}", request.getEmail(), e);
+            log.error("❌ Failed to send contact confirmation email to {}", form.getEmail(), e);
+            // Don't throw exception for confirmation emails - business email is more important
         }
     }
 
-    private String buildBookingConfirmationText(BookingRequest booking) {
-        return String.format("""
-            Dear %s,
+    /**
+     * Send custom artwork confirmation email to customer
+     */
+    public void sendCustomArtConfirmationEmail(com.artspirationbyaqsa.model.CustomArtworkRequest request) {
+        try {
+            String subject = "Custom Artwork Request Accepted - Artspiration by Aqsa";
+            String content = String.format("""
+                Dear %s,
+                
+                Great news! I've accepted your custom artwork request and am excited to work with you.
+                
+                Project Details:
+                - Size: %s
+                - Description: %s
+                - Materials: %s
+                - Needed By: %s
+                
+                I'll be in touch soon with next steps, timeline, and pricing details.
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                %s
+                """,
+                    request.getFullName(),
+                    request.getSize(),
+                    request.getDescription(),
+                    request.getMaterials() != null ? String.join(", ", request.getMaterials()) : "To be discussed",
+                    request.getNeededBy() != null ? request.getNeededBy().toString() : "Flexible",
+                    BUSINESS_EMAIL
+            );
 
-            Great news! Your event booking request has been confirmed.
+            sendEmail(request.getEmail(), subject, content);
+            log.info("✅ Custom art confirmation email sent to {}", request.getEmail());
 
-            Event Details:
-            - Event Type: %s
-            - Date: %s
-            - Location: %s
-            - Guest Count: %d
-            - Estimated Price: $%.2f
-
-            What's Next:
-            1. We'll contact you within 24-48 hours to discuss final details
-            2. A deposit will be required to secure your booking
-            3. We'll send you a detailed timeline and preparation checklist
-
-            If you have any questions or need to make changes, please contact us immediately.
-
-            Thank you for choosing Artspiration by Aqsa!
-
-            Best regards,
-            Aqsa
-            Artspiration by Aqsa
-            %s
-            """,
-                booking.getCustomerName(),
-                booking.getEventType(),
-                booking.getEventDate(),
-                booking.getLocation(),
-                booking.getGuestCount(),
-                booking.getEstimatedPrice(),
-                adminEmail
-        );
+        } catch (Exception e) {
+            log.error("❌ Failed to send custom art confirmation email to {}", request.getEmail(), e);
+            throw new RuntimeException("Failed to send custom art confirmation email", e);
+        }
     }
 
-    private String buildCustomArtConfirmationText(CustomArtworkRequest request) {
-        return String.format("""
-            Dear %s,
+    /**
+     * Send custom artwork quote email to customer
+     */
+    public void sendCustomArtQuoteEmail(com.artspirationbyaqsa.model.CustomArtworkRequest request, String quoteDetails) {
+        try {
+            String subject = "Custom Artwork Quote - Artspiration by Aqsa";
+            String content = String.format("""
+                Dear %s,
+                
+                Thank you for your patience! I've prepared a quote for your custom artwork project.
+                
+                Project Details:
+                - Size: %s
+                - Description: %s
+                - Materials: %s
+                - Needed By: %s
+                
+                Quote Details:
+                %s
+                
+                Please let me know if you'd like to proceed or if you have any questions.
+                I'm excited to bring your vision to life!
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                %s
+                """,
+                    request.getFullName(),
+                    request.getSize(),
+                    request.getDescription(),
+                    request.getMaterials() != null ? String.join(", ", request.getMaterials()) : "To be discussed",
+                    request.getNeededBy() != null ? request.getNeededBy().toString() : "Flexible",
+                    quoteDetails,
+                    BUSINESS_EMAIL
+            );
 
-            Wonderful news! I'm excited to accept your custom artwork request.
+            sendEmail(request.getEmail(), subject, content);
+            log.info("✅ Custom art quote email sent to {}", request.getEmail());
 
-            Project Details:
-            - Size: %s
-            - Materials: %s
-            - Description: %s
-            %s
-
-            What Happens Next:
-            1. I'll send you a detailed quote within 24-48 hours
-            2. Once you approve the quote, we'll require a 50%% deposit to begin
-            3. I'll provide regular progress updates throughout the creation process
-            4. Estimated completion time will be included in your quote
-
-            I'm looking forward to creating something beautiful for you!
-
-            Best regards,
-            Aqsa
-            Artspiration by Aqsa
-            %s
-            """,
-                request.getFullName(),
-                request.getSize(),
-                request.getMaterials() != null ? String.join(", ", request.getMaterials()) : "To be discussed",
-                request.getDescription(),
-                request.getNeededBy() != null ? "- Needed by: " + request.getNeededBy() : "",
-                adminEmail
-        );
+        } catch (Exception e) {
+            log.error("❌ Failed to send custom art quote email to {}", request.getEmail(), e);
+            throw new RuntimeException("Failed to send custom art quote email", e);
+        }
     }
 
-    private String buildCustomArtQuoteText(CustomArtworkRequest request, String quoteDetails) {
-        return String.format("""
-            Dear %s,
+    /**
+     * Helper method to send email
+     */
+    private void sendEmail(String to, String subject, String content) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(content);
 
-            Thank you for your patience! Here's your custom artwork quote:
+        mailSender.send(message);
+        log.debug("Email sent: {} -> {}", fromEmail, to);
+    }
 
-            %s
+    /**
+     * Helper method to send email with custom reply-to
+     */
+    private void sendEmailWithReplyTo(String to, String subject, String content, String replyTo) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromEmail);
+        message.setTo(to);
+        message.setSubject(subject);
+        message.setText(content);
+        message.setReplyTo(replyTo);
 
-            Project Details:
-            - Size: %s
-            - Materials: %s
-            - Description: %s
+        mailSender.send(message);
+        log.debug("Email sent with reply-to: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
+    }
 
-            To proceed:
-            1. Reply to this email to accept the quote
-            2. A 50%% deposit will be required to begin work
-            3. I'll send you payment instructions once you confirm
+    /**
+     * Send order confirmation email to customer
+     */
+    public void sendOrderConfirmationEmail(Order order) {
+        try {
+            String subject = "Order Confirmation - Artspiration by Aqsa";
+            String content = String.format("""
+                Dear %s,
+                
+                Thank you for your order! Here are the details:
+                
+                Product: %s
+                Total Amount: $%.2f
+                Order ID: #%d
+                
+                We'll process your order and keep you updated on the progress.
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                """,
+                    order.getCustomerName(),
+                    order.getProduct() != null ? order.getProduct().getTitle() : "Custom Order",
+                    order.getTotalAmount(),
+                    order.getId()
+            );
 
-            This quote is valid for 30 days. Please let me know if you have any questions!
+            sendEmail(order.getCustomerEmail(), subject, content);
+            log.info("✅ Order confirmation email sent to {}", order.getCustomerEmail());
 
-            Best regards,
-            Aqsa
-            Artspiration by Aqsa
-            %s
-            """,
-                request.getFullName(),
-                quoteDetails,
-                request.getSize(),
-                request.getMaterials() != null ? String.join(", ", request.getMaterials()) : "To be discussed",
-                request.getDescription(),
-                adminEmail
-        );
+        } catch (Exception e) {
+            log.error("❌ Failed to send order confirmation email to {}", order.getCustomerEmail(), e);
+            throw new RuntimeException("Failed to send order confirmation email", e);
+        }
+    }
+
+    /**
+     * Send custom order confirmation email to customer
+     */
+    public void sendCustomOrderConfirmationEmail(Order order) {
+        try {
+            String subject = "Custom Art Order Confirmed - Artspiration by Aqsa";
+            String content = String.format("""
+                Dear %s,
+                
+                Wonderful! Your custom art order has been confirmed and I'm excited to create something beautiful for you.
+                
+                Order Details:
+                - Order ID: #%d
+                - Total Amount: $%.2f
+                - Product: %s
+                
+                What happens next:
+                1. I'll review your requirements and may contact you for any clarifications
+                2. I'll begin creating your custom piece
+                3. You'll receive progress updates along the way
+                4. Once complete, I'll arrange delivery
+                
+                Thank you for choosing Artspiration by Aqsa for your custom artwork!
+                
+                Best regards,
+                Aqsa
+                Artspiration by Aqsa
+                %s
+                """,
+                    order.getCustomerName(),
+                    order.getId(),
+                    order.getTotalAmount(),
+                    order.getProduct() != null ? order.getProduct().getTitle() : "Custom Artwork",
+                    BUSINESS_EMAIL
+            );
+
+            sendEmail(order.getCustomerEmail(), subject, content);
+            log.info("✅ Custom order confirmation email sent to {}", order.getCustomerEmail());
+
+        } catch (Exception e) {
+            log.error("❌ Failed to send custom order confirmation email to {}", order.getCustomerEmail(), e);
+            throw new RuntimeException("Failed to send custom order confirmation email", e);
+        }
     }
 }

@@ -34,10 +34,19 @@
             <td class="text-end">
                 <a class="btn btn-sm btn-outline-primary" th:href="@{|/admin/orders/${order.id}|}">View</a>
 
+                <button type="button"
+                        class="btn btn-sm btn-outline-success confirm-order-btn"
+                        th:if="${order.status.name() == 'PENDING'}"
+                        th:data-order-id="${order.id}"
+                        th:data-customer-name="${order.customerName}"
+                        title="Confirm Order">
+                    <i class="bi bi-check-lg"></i>
+                </button>
+
                 <form id="deleteOrderForm"
                       th:action="@{'/admin/orders/' + ${order.id} + '/delete'}"
                       method="post">
-                    <button type="submit" class="btn btn-danger">Yes, delete</button>
+                    <button type="submit" class="btn btn-danger">Delete</button>
                 </form>
             </td>
         </tr>
@@ -47,11 +56,49 @@
         </tbody>
     </table>
 
+    <!-- Hidden forms for actions -->
+    <form id="confirmForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+
+    <form id="deleteForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+
     <script>
-        function confirmDelete(el){
-            const name = el.getAttribute('data-name') || 'this order';
-            return confirm(`Are you sure you want to delete ${name}?`);
-        }
+        document.addEventListener('DOMContentLoaded', function() {
+            // Confirm order buttons
+            document.querySelectorAll('.confirm-order-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-order-id');
+                    const customerName = this.getAttribute('data-customer-name');
+
+                    const message = `Confirm order for ${customerName}?\n\nThis will send a confirmation email to the customer.`;
+
+                    if (confirm(message)) {
+                        const form = document.getElementById('confirmForm');
+                        form.action = `/admin/orders/confirm/${id}`;
+                        form.submit();
+                    }
+                });
+            });
+
+            // Delete order buttons
+            document.querySelectorAll('.delete-order-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-order-id');
+                    const customerName = this.getAttribute('data-customer-name');
+
+                    const message = `Are you sure you want to delete ${customerName}'s order?\n\nThis action cannot be undone.`;
+
+                    if (confirm(message)) {
+                        const form = document.getElementById('deleteForm');
+                        form.action = `/admin/orders/${id}/delete`;
+                        form.submit();
+                    }
+                });
+            });
+        });
     </script>
 </div>
 </html>

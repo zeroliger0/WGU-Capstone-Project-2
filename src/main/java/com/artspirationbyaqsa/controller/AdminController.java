@@ -303,4 +303,57 @@ public class AdminController {
 
         return "admin/inventory-report";
     }
+
+    // Add this method to your AdminController.java class
+
+    @PostMapping("/orders/confirm/{id}")
+    public String confirmOrder(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            // Get the order
+            Order order = orderService.findById(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+
+            // Update status to confirmed
+            order = orderService.updateStatus(id, Order.OrderStatus.CONFIRMED);
+
+            // Send appropriate email based on order type
+            if (isCustomArtOrder(order)) {
+                // For custom art orders, send custom art confirmation
+                emailService.sendCustomOrderConfirmationEmail(order);
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Custom art order confirmed and confirmation email sent to " + order.getCustomerEmail());
+            } else {
+                // For regular product orders, send regular order confirmation
+                emailService.sendOrderConfirmationEmail(order);
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Order confirmed and confirmation email sent to " + order.getCustomerEmail());
+            }
+
+        } catch (Exception e) {
+            log.error("Error confirming order: ", e);
+            redirectAttributes.addFlashAttribute("errorMessage", "Error confirming order: " + e.getMessage());
+        }
+
+        return "redirect:/admin/orders";
+    }
+
+    // Helper method to determine if this is a custom art order
+    private boolean isCustomArtOrder(Order order) {
+        // Check if the product category is CUSTOM
+        if (order.getProduct() != null &&
+                order.getProduct().getCategory() == Product.ProductCategory.CUSTOM) {
+            return true;
+        }
+
+        // Check if the product title contains "custom" (case insensitive)
+        if (order.getProduct() != null &&
+                order.getProduct().getTitle().toLowerCase().contains("custom")) {
+            return true;
+        }
+
+        // You can add other logic here based on your business rules
+        // For example, check order amount, customer email patterns, etc.
+
+        return false;
+    }
 }

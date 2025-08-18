@@ -118,7 +118,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
                         <i class="material-icons text-primary me-2">phone</i>
                         <div>
                           <strong>Call Us</strong>
-                          <p class="mb-0 small">(555) 123-4567</p>
+                          <p class="mb-0 small">(708) 864-0244</p>
                         </div>
                       </div>
                     </div>
