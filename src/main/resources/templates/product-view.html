@@ -77,17 +77,25 @@
                     <!-- Action Buttons -->
                     <div class="action-buttons">
                         <div class="d-flex flex-wrap gap-3">
-                            <!-- Purchase Button -->
+                            <!-- Purchase Button
                             <a th:if="${product.isAvailable}"
                                th:href="@{/orders/create/{id}(id=${product.id})}"
                                class="btn btn-primary btn-lg">
                                 <i class="bi bi-cart-plus me-2"></i>Purchase This Artwork
-                            </a>
+                            </a>-->
 
                             <!-- Sold Out Button -->
                             <button th:if="${!product.isAvailable}"
                                     class="btn btn-secondary btn-lg" disabled>
                                 <i class="bi bi-cart-x me-2"></i>Currently Unavailable
+                            </button>
+
+                            <!-- Add to Cart Button -->
+                            <button th:if="${product.isAvailable}"
+                                    class="btn btn-primary btn-lg btn-add-to-cart"
+                                    th:data-product-id="${product.id}"
+                                    onclick="addToCart(this.dataset.productId, this)">
+                                <i class="bi bi-cart-plus me-2"></i>Add to Cart
                             </button>
 
                             <!-- Back to Gallery -->

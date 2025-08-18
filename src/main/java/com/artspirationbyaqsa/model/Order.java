@@ -21,9 +21,9 @@ public class Order extends BaseEntity {
     @Column(name = "customer_email", nullable = false)
     private String customerEmail;
 
-    @NotBlank(message = "Phone number is required")
-    @Pattern(regexp = "^[\\d\\s\\-\\+\\(\\)]+$", message = "Please provide a valid phone number")
-    @Column(name = "customer_phone", nullable = false)
+    // FIXED: Made phone number optional
+    @Pattern(regexp = "^[\\d\\s\\-\\+\\(\\)]*$", message = "Please provide a valid phone number")
+    @Column(name = "customer_phone")
     private String customerPhone;
 
     @NotNull(message = "Product is required")
@@ -67,7 +67,7 @@ public class Order extends BaseEntity {
         this.quantity = quantity;
         this.shippingAddress = shippingAddress;
         this.status = OrderStatus.PENDING;
-        calculateTotalAmount(); // Only call here when we know both product and quantity are set
+        calculateTotalAmount();
     }
 
     // Business logic method - now with null safety
@@ -77,7 +77,18 @@ public class Order extends BaseEntity {
         }
     }
 
-    // Getters and Setters (Encapsulation) - REMOVED automatic calculation
+    // ADDED: Validation for phone number if provided
+    @AssertTrue(message = "Phone number is invalid")
+    public boolean isPhoneNumberValid() {
+        if (customerPhone == null || customerPhone.trim().isEmpty()) {
+            return true; // Optional field
+        }
+        // Remove all non-digits and check if we have a reasonable number of digits
+        String digitsOnly = customerPhone.replaceAll("\\D", "");
+        return digitsOnly.length() >= 10 && digitsOnly.length() <= 15;
+    }
+
+    // Getters and Setters
     public String getCustomerName() {
         return customerName;
     }
@@ -99,7 +110,12 @@ public class Order extends BaseEntity {
     }
 
     public void setCustomerPhone(String customerPhone) {
-        this.customerPhone = customerPhone;
+        // Clean up phone number - remove extra spaces
+        this.customerPhone = customerPhone != null ? customerPhone.trim() : null;
+        // If empty string, convert to null
+        if (this.customerPhone != null && this.customerPhone.isEmpty()) {
+            this.customerPhone = null;
+        }
     }
 
     public Product getProduct() {
@@ -108,7 +124,6 @@ public class Order extends BaseEntity {
 
     public void setProduct(Product product) {
         this.product = product;
-        // Don't automatically calculate here - do it explicitly when needed
     }
 
     public Integer getQuantity() {
@@ -117,7 +132,6 @@ public class Order extends BaseEntity {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
-        // Don't automatically calculate here - do it explicitly when needed
     }
 
     public BigDecimal getTotalAmount() {
