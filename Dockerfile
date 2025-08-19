@@ -19,7 +19,10 @@ COPY src ./src
 RUN mvn clean package -DskipTests -B
 
 # Expose port
-EXPOSE 8080
+EXPOSE ${PORT:-8080}
+
+# Add health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD curl -f http://localhost:${PORT:-8080}/ || exit 1
 
 # Run application
-CMD ["java", "-Dserver.port=${PORT:-8080}", "-Dspring.profiles.active=prod", "-jar", "target/artspiration-by-aqsa-1.0.0.jar"]
