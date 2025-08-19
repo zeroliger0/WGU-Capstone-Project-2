@@ -3,6 +3,454 @@
 <head>
     <title>Checkout - Artspiration by Aqsa</title>
     <meta name="description" content="Complete your purchase of beautiful artwork">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+
+    <!-- REMOVED: External checkout script to prevent duplicates -->
+    <!-- <script src="/js/checkout.js"></script> -->
+
+    <!-- Main checkout functionality - SINGLE IMPLEMENTATION -->
+    <script th:inline="javascript">
+        // Get cart total from Thymeleaf
+        const cartTotal = /*[[${cart.totalAmount}]]*/ 0;
+        const paypalAvailable = /*[[${paymentMethods != null and paymentMethods.paypal}]]*/ false;
+        const paypalClientId = /*[[${paypalClientId}]]*/ '';
+
+        console.log('=== CHECKOUT PAGE LOADED ===');
+        console.log('Cart Total:', cartTotal);
+        console.log('PayPal Available:', paypalAvailable);
+        console.log('PayPal Client ID:', paypalClientId ? 'Present (' + paypalClientId.length + ' chars)' : 'Missing');
+
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('=== DOM Ready - Initializing Checkout ===');
+
+            const form = document.getElementById('checkoutForm');
+            const submitButton = document.getElementById('defaultSubmitBtn');
+            const paypalContainer = document.getElementById('paypal-button-container');
+            const paypalRadio = document.getElementById('paypalPayment');
+            const manualRadio = document.getElementById('manualPayment');
+
+            if (!form) {
+                console.error('Checkout form not found!');
+                return;
+            }
+
+            console.log('Elements found:', {
+                form: !!form,
+                submitButton: !!submitButton,
+                paypalContainer: !!paypalContainer,
+                paypalRadio: !!paypalRadio,
+                manualRadio: !!manualRadio
+            });
+
+            // Payment method switching
+            function handlePaymentMethodChange() {
+                const selectedMethod = document.querySelector('input[name="paymentMethod"]:checked');
+                if (!selectedMethod) return;
+
+                console.log('Payment method changed to:', selectedMethod.value);
+
+                if (selectedMethod.value === 'paypal') {
+                    if (paypalContainer) {
+                        paypalContainer.style.display = 'block';
+                        console.log('Showing PayPal container');
+                    }
+                    if (submitButton) {
+                        submitButton.style.display = 'none';
+                        console.log('Hiding submit button');
+                    }
+                } else {
+                    if (paypalContainer) {
+                        paypalContainer.style.display = 'none';
+                        console.log('Hiding PayPal container');
+                    }
+                    if (submitButton) {
+                        submitButton.style.display = 'block';
+                        console.log('Showing submit button');
+                    }
+                }
+            }
+
+            // Add event listeners for payment method changes
+            document.querySelectorAll('input[name="paymentMethod"]').forEach(radio => {
+                radio.addEventListener('change', handlePaymentMethodChange);
+            });
+
+            // Form submission handler
+            form.addEventListener('submit', function(e) {
+                const selectedPaymentMethod = document.querySelector('input[name="paymentMethod"]:checked');
+
+                console.log('=== FORM SUBMISSION STARTED ===');
+                console.log('Selected payment method:', selectedPaymentMethod ? selectedPaymentMethod.value : 'NONE');
+                console.log('Form action:', form.action);
+                console.log('Form method:', form.method);
+
+                if (!selectedPaymentMethod) {
+                    e.preventDefault();
+                    alert('Please select a payment method.');
+                    return false;
+                }
+
+                if (selectedPaymentMethod.value === 'paypal') {
+                    e.preventDefault();
+                    alert('Please use the PayPal button to complete your payment.');
+                    return false;
+                }
+
+                // For manual payment - validate and proceed
+                console.log('Processing manual payment submission...');
+
+                // Basic validation
+                const requiredFields = form.querySelectorAll('[required]');
+                let isValid = true;
+
+                requiredFields.forEach(field => {
+                    if (!field.value.trim()) {
+                        field.classList.add('is-invalid');
+                        isValid = false;
+                        console.log('Missing required field:', field.name || field.id);
+                    } else {
+                        field.classList.remove('is-invalid');
+                        console.log('Valid field:', field.name || field.id, 'Value:', field.value.substring(0, 20) + '...');
+                    }
+                });
+
+                // Email validation
+                const emailField = document.getElementById('customerEmail');
+                if (emailField && emailField.value) {
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    if (!emailRegex.test(emailField.value)) {
+                        emailField.classList.add('is-invalid');
+                        isValid = false;
+                        console.log('Invalid email format');
+                    } else {
+                        console.log('Email validation passed');
+                    }
+                }
+
+                if (!isValid) {
+                    e.preventDefault();
+                    console.log('Form validation FAILED - preventing submission');
+                    alert('Please fill in all required fields correctly.');
+                    const firstError = form.querySelector('.is-invalid');
+                    if (firstError) {
+                        firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        firstError.focus();
+                    }
+                    return false;
+                }
+
+                // Show loading state for manual payment
+                console.log('Form validation passed - submitting...');
+                if (submitButton) {
+                    submitButton.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Processing Order...';
+                    submitButton.disabled = true;
+                }
+
+                console.log('Allowing form to submit normally...');
+                // DO NOT call e.preventDefault() here - let the form submit naturally
+                // The form will now submit to the server at /checkout/submit
+            });
+
+            // Load PayPal SDK if available
+            if (paypalAvailable && paypalClientId) {
+                console.log('Loading PayPal SDK...');
+                loadPayPalSDK();
+            } else {
+                console.log('PayPal not available - Reasons:', {
+                    paypalAvailable: paypalAvailable,
+                    clientIdPresent: !!paypalClientId
+                });
+            }
+
+            // Initialize payment method state
+            handlePaymentMethodChange();
+        });
+
+        function loadPayPalSDK() {
+            if (typeof paypal !== 'undefined') {
+                console.log('PayPal SDK already loaded');
+                initializePayPal();
+                return;
+            }
+
+            console.log('Creating PayPal SDK script...');
+            const script = document.createElement('script');
+            script.src = `https://www.paypal.com/sdk/js?client-id=${paypalClientId}&currency=USD&intent=capture`;
+            script.setAttribute('data-partner-attribution-id', 'SpringBoot_Cart');
+
+            script.onload = function() {
+                console.log('PayPal SDK loaded successfully');
+                initializePayPal();
+            };
+
+            script.onerror = function() {
+                console.error('Failed to load PayPal SDK');
+                hidePayPalOption();
+            };
+
+            document.head.appendChild(script);
+        }
+
+        function hidePayPalOption() {
+            const paypalRadio = document.getElementById('paypalPayment');
+            if (paypalRadio) {
+                const formCheck = paypalRadio.closest('.form-check');
+                if (formCheck) {
+                    formCheck.style.display = 'none';
+                    console.log('Hidden PayPal option due to SDK failure');
+                }
+
+                // Auto-select manual payment
+                const manualRadio = document.getElementById('manualPayment');
+                if (manualRadio) {
+                    manualRadio.checked = true;
+                    // Trigger change event
+                    manualRadio.dispatchEvent(new Event('change'));
+                }
+            }
+        }
+
+        function initializePayPal() {
+            console.log('=== Initializing PayPal Buttons ===');
+
+            if (!paypalClientId) {
+                console.error('PayPal Client ID missing');
+                return;
+            }
+
+            if (typeof paypal === 'undefined') {
+                console.error('PayPal SDK not loaded');
+                return;
+            }
+
+            paypal.Buttons({
+                createOrder: function(data, actions) {
+                    console.log('Creating PayPal order...');
+
+                    // Validate form before creating order
+                    if (!validateFormForPayPal()) {
+                        return Promise.reject(new Error('Form validation failed'));
+                    }
+
+                    return actions.order.create({
+                        purchase_units: [{
+                            amount: {
+                                value: cartTotal.toFixed(2)
+                            },
+                            description: 'Artspiration by Aqsa - Custom Artwork'
+                        }]
+                    });
+                },
+                onApprove: function (data, actions) {
+                    console.log('PayPal payment approved:', data);
+                    const paypalContainer = document.getElementById('paypal-button-container');
+                    if (paypalContainer) {
+                        paypalContainer.innerHTML = '<div class="text-center p-3"><i class="bi bi-hourglass-split me-2"></i>Processing payment...</div>';
+                    }
+
+                    // 🔒 Server-side capture (avoids browser cookie/session flakiness)
+                    return fetch('/api/paypal/capture', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ orderID: data.orderID })
+                    })
+                        .then(async (res) => {
+                            console.log('Capture HTTP status:', res.status);   // <— add
+                            if (!res.ok) throw new Error('Capture HTTP ' + res.status);  // <— add
+                            return res.json();
+                        })
+                        .then(result => {
+                            console.log('Server capture result:', result);
+                            if (result.status === 'COMPLETED') {
+                                submitPayPalOrder({ id: result.id || data.orderID });
+                            } else {
+                                alert('Error processing PayPal payment. Please try again.');
+                                const c = document.getElementById('paypal-button-container');
+                                if (c) { c.innerHTML = ''; initializePayPal(); }
+                            }
+                        })
+                        .catch(err => {
+                            console.error('Server capture error:', err);
+                            alert('Error processing PayPal payment. Please try again.');
+                            const c = document.getElementById('paypal-button-container');
+                            if (c) { c.innerHTML = ''; initializePayPal(); }
+                        });
+                },
+                onError: function(err) {
+                    console.error('PayPal Error:', err);
+
+                    // Check if it's a validation error vs actual PayPal error
+                    if (err && err.message && err.message.includes('Form validation failed')) {
+                        // Don't show error for validation - the validation function already showed a message
+                        console.log('PayPal payment blocked due to form validation');
+                    } else {
+                        alert('There was an error processing your PayPal payment. Please try again or use email invoice option.');
+                    }
+                },
+                onCancel: function(data) {
+                    console.log('PayPal payment cancelled:', data);
+                    alert('PayPal payment was cancelled. You can try again or use email invoice option.');
+                }
+            }).render('#paypal-button-container').then(function() {
+                console.log('PayPal buttons rendered successfully');
+            }).catch(function(error) {
+                console.error('Failed to render PayPal buttons:', error);
+                hidePayPalOption();
+            });
+        }
+
+        function validateFormForPayPal() {
+            const form = document.getElementById('checkoutForm');
+            if (!form) {
+                console.error('Form not found for validation');
+                return false;
+            }
+
+            const requiredFields = form.querySelectorAll('[required]');
+            let isValid = true;
+            let missingFields = [];
+
+            requiredFields.forEach(field => {
+                if (!field.value.trim()) {
+                    field.classList.add('is-invalid');
+                    isValid = false;
+                    // Get user-friendly field name
+                    const label = form.querySelector(`label[for="${field.id}"]`);
+                    const fieldName = label ? label.textContent.replace('*', '').trim() : field.name;
+                    missingFields.push(fieldName);
+                    console.log('Required field missing:', field.id || field.name);
+                } else {
+                    field.classList.remove('is-invalid');
+                }
+            });
+
+            // Email validation
+            const emailField = document.getElementById('customerEmail');
+            if (emailField && emailField.value) {
+                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                if (!emailRegex.test(emailField.value)) {
+                    emailField.classList.add('is-invalid');
+                    isValid = false;
+                    missingFields.push('Valid email address');
+                }
+            }
+
+            if (!isValid) {
+                const fieldsList = missingFields.length > 1
+                    ? missingFields.slice(0, -1).join(', ') + ' and ' + missingFields.slice(-1)
+                    : missingFields[0];
+
+                alert(`Please complete the following required fields before using PayPal:\n\n${fieldsList}\n\nFill out the form first, then click the PayPal button.`);
+
+                const firstError = form.querySelector('.is-invalid');
+                if (firstError) {
+                    firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    firstError.focus();
+                }
+            }
+
+            return isValid;
+        }
+
+        function submitPayPalOrder(paypalDetails) {
+            console.log('=== Submitting PayPal Order ===');
+            console.log('PayPal Details:', paypalDetails);
+
+            const form = document.getElementById('checkoutForm');
+            if (!form) {
+                console.error('Form not found for submission');
+                alert('Error: Unable to submit order. Please try again.');
+                return;
+            }
+
+            try {
+                // Clean up any existing hidden inputs
+                const existingPaypalInput = form.querySelector('input[name="paypalTransactionId"]');
+                const existingMethodInput = form.querySelector('input[name="paymentMethod"]');
+
+                if (existingPaypalInput) existingPaypalInput.remove();
+                if (existingMethodInput) existingMethodInput.remove();
+
+                // Add PayPal transaction details to form
+                const paypalInput = document.createElement('input');
+                paypalInput.type = 'hidden';
+                paypalInput.name = 'paypalTransactionId';
+                paypalInput.value = paypalDetails.id;
+                form.appendChild(paypalInput);
+
+                const methodInput = document.createElement('input');
+                methodInput.type = 'hidden';
+                methodInput.name = 'paymentMethod';
+                methodInput.value = 'paypal';
+                form.appendChild(methodInput);
+
+                console.log('Form updated with PayPal data:', {
+                    transactionId: paypalDetails.id,
+                    paymentMethod: 'paypal'
+                });
+
+                // Submit the form
+                console.log('Submitting form...');
+                form.submit();
+
+            } catch (error) {
+                console.error('Error submitting PayPal order:', error);
+                alert('Error submitting order. Please try again.');
+            }
+        }
+
+        // Real-time validation setup
+        document.addEventListener('DOMContentLoaded', function() {
+            // Email validation
+            const emailField = document.getElementById('customerEmail');
+            if (emailField) {
+                emailField.addEventListener('blur', function() {
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    if (this.value && emailRegex.test(this.value)) {
+                        this.classList.remove('is-invalid');
+                        this.classList.add('is-valid');
+                    } else if (this.value) {
+                        this.classList.add('is-invalid');
+                        this.classList.remove('is-valid');
+                    }
+                });
+            }
+
+            // Phone number formatting
+            const phoneField = document.getElementById('customerPhone');
+            if (phoneField) {
+                phoneField.addEventListener('input', function() {
+                    let value = this.value.replace(/\D/g, '');
+                    if (value.length >= 6) {
+                        value = value.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
+                    } else if (value.length >= 3) {
+                        value = value.replace(/(\d{3})(\d{0,3})/, '($1) $2');
+                    }
+                    this.value = value;
+                });
+            }
+
+            // Required field validation
+            document.querySelectorAll('[required]').forEach(field => {
+                field.addEventListener('blur', function() {
+                    if (this.value.trim()) {
+                        this.classList.remove('is-invalid');
+                        this.classList.add('is-valid');
+                    } else {
+                        this.classList.add('is-invalid');
+                        this.classList.remove('is-valid');
+                    }
+                });
+
+                field.addEventListener('input', function() {
+                    if (this.classList.contains('is-invalid') && this.value.trim()) {
+                        this.classList.remove('is-invalid');
+                    }
+                });
+            });
+        });
+    </script>
 </head>
 <body>
 <div layout:fragment="content">
@@ -26,7 +474,19 @@
             </div>
         </div>
 
-        <form th:action="@{/checkout/submit}" th:object="${order}" method="post" novalidate>
+        <form action="/checkout/submit"
+              th:action="@{/checkout/submit}"
+              th:object="${order}"
+              method="post"
+              novalidate
+              id="checkoutForm">
+
+            <!-- Important Notice -->
+            <div class="alert alert-info mb-4">
+                <i class="bi bi-info-circle me-2"></i>
+                <strong>Before using PayPal:</strong> Please fill out all required fields below first, then select PayPal and click the PayPal button to complete your payment.
+            </div>
+
             <div class="row">
                 <!-- Checkout Form -->
                 <div class="col-lg-7">
@@ -132,6 +592,36 @@
                         </div>
                     </div>
 
+                    <!-- Payment Method Selection -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-credit-card me-2"></i>Payment Method
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="payment-methods">
+                                <!-- PayPal Option -->
+                                <div th:if="${paymentMethods != null and paymentMethods.paypal}" class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="paymentMethod" id="paypalPayment" value="paypal">
+                                    <label class="form-check-label" for="paypalPayment">
+                                        <i class="bi bi-paypal me-2"></i><strong>PayPal</strong>
+                                        <small class="text-muted d-block">Pay securely with your PayPal account</small>
+                                    </label>
+                                </div>
+
+                                <!-- Manual Payment Option -->
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="paymentMethod" id="manualPayment" value="manual" checked>
+                                    <label class="form-check-label" for="manualPayment">
+                                        <i class="bi bi-envelope me-2"></i><strong>Email Invoice</strong>
+                                        <small class="text-muted d-block">We'll email you payment instructions</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Special Instructions -->
                     <div class="card mt-4">
                         <div class="card-header">
@@ -196,33 +686,21 @@
                                 <hr>
                                 <div class="d-flex justify-content-between fw-bold fs-5">
                                     <span>Total:</span>
-                                    <span th:text="'$' + ${#numbers.formatDecimal(cart.totalAmount, 1, 2)}">$0.00</span>
+                                    <span th:text="'$' + ${#numbers.formatDecimal(cart.totalAmount, 1, 2)}" id="orderTotal">$0.00</span>
                                 </div>
                                 <small class="text-muted">Final total will be calculated after shipping and tax</small>
                             </div>
 
-                            <!-- Payment Information -->
-                            <div class="payment-info mt-4 p-3 bg-light rounded">
-                                <h6 class="fw-bold mb-2">
-                                    <i class="bi bi-credit-card me-2"></i>Payment Information
-                                </h6>
-                                <p class="small mb-2">
-                                    <i class="bi bi-info-circle me-1"></i>
-                                    Payment will be processed after order confirmation.
-                                </p>
-                                <ul class="list-unstyled small mb-0">
-                                    <li><i class="bi bi-check2 me-1 text-success"></i> We accept major credit cards</li>
-                                    <li><i class="bi bi-check2 me-1 text-success"></i> PayPal and Venmo available</li>
-                                    <li><i class="bi bi-check2 me-1 text-success"></i> Local pickup - cash accepted</li>
-                                    <li><i class="bi bi-shield-check me-1 text-success"></i> Secure payment processing</li>
-                                </ul>
-                            </div>
+                            <!-- Payment Buttons Container -->
+                            <div class="d-grid gap-2 mt-4" id="paymentButtonsContainer">
+                                <!-- PayPal Button Container (hidden by default) -->
+                                <div id="paypal-button-container" style="display: none;"></div>
 
-                            <!-- Submit Button -->
-                            <div class="d-grid gap-2 mt-4">
-                                <button type="submit" class="btn btn-primary btn-lg">
+                                <!-- Default Submit Button -->
+                                <button type="submit" class="btn btn-primary btn-lg" id="defaultSubmitBtn">
                                     <i class="bi bi-check-circle me-2"></i>Place Order
                                 </button>
+
                                 <a href="/cart" class="btn btn-outline-secondary">
                                     <i class="bi bi-arrow-left me-2"></i>Back to Cart
                                 </a>
@@ -263,98 +741,5 @@
         }
     }
 </style>
-
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Form validation
-        const form = document.querySelector('form');
-        const submitButton = form.querySelector('button[type="submit"]');
-
-        form.addEventListener('submit', function(e) {
-            // Show loading state
-            submitButton.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Processing Order...';
-            submitButton.disabled = true;
-
-            // Basic client-side validation
-            const requiredFields = form.querySelectorAll('[required]');
-            let isValid = true;
-
-            requiredFields.forEach(field => {
-                if (!field.value.trim()) {
-                    field.classList.add('is-invalid');
-                    isValid = false;
-                } else {
-                    field.classList.remove('is-invalid');
-                }
-            });
-
-            // Email validation
-            const emailField = document.getElementById('customerEmail');
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (emailField.value && !emailRegex.test(emailField.value)) {
-                emailField.classList.add('is-invalid');
-                isValid = false;
-            }
-
-            if (!isValid) {
-                e.preventDefault();
-                submitButton.innerHTML = '<i class="bi bi-check-circle me-2"></i>Place Order';
-                submitButton.disabled = false;
-
-                // Scroll to first error
-                const firstError = form.querySelector('.is-invalid');
-                if (firstError) {
-                    firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    firstError.focus();
-                }
-            }
-        });
-
-        // Real-time validation
-        const requiredFields = form.querySelectorAll('[required]');
-        requiredFields.forEach(field => {
-            field.addEventListener('blur', function() {
-                if (this.value.trim()) {
-                    this.classList.remove('is-invalid');
-                    this.classList.add('is-valid');
-                } else {
-                    this.classList.add('is-invalid');
-                    this.classList.remove('is-valid');
-                }
-            });
-
-            field.addEventListener('input', function() {
-                if (this.classList.contains('is-invalid') && this.value.trim()) {
-                    this.classList.remove('is-invalid');
-                }
-            });
-        });
-
-        // Email validation
-        const emailField = document.getElementById('customerEmail');
-        emailField.addEventListener('blur', function() {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (this.value && emailRegex.test(this.value)) {
-                this.classList.remove('is-invalid');
-                this.classList.add('is-valid');
-            } else if (this.value) {
-                this.classList.add('is-invalid');
-                this.classList.remove('is-valid');
-            }
-        });
-
-        // Phone number formatting
-        const phoneField = document.getElementById('customerPhone');
-        phoneField.addEventListener('input', function() {
-            let value = this.value.replace(/\D/g, '');
-            if (value.length >= 6) {
-                value = value.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
-            } else if (value.length >= 3) {
-                value = value.replace(/(\d{3})(\d{0,3})/, '($1) $2');
-            }
-            this.value = value;
-        });
-    });
-</script>
 </body>
 </html>

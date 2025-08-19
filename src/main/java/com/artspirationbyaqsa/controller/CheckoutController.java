@@ -11,18 +11,25 @@ import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Controller for checkout functionality with payment processing
- * FIXED: Email service method calls
+ * Controller for checkout functionality with PayPal integration
  */
 @Controller
 @RequiredArgsConstructor
@@ -33,6 +40,9 @@ public class CheckoutController {
     private final OrderService orderService;
     private final EmailService emailService;
     private final PaymentService paymentService;
+
+    @Value("${app.payment.paypal.client-id:}")
+    private String paypalClientId;
 
     /**
      * Display checkout page with payment options
@@ -62,10 +72,16 @@ public class CheckoutController {
         order.setQuantity(cart.getTotalItems());
         order.setTotalAmount(cart.getTotalAmount());
 
-        // Get available payment methods (if PaymentService exists)
+        // Get available payment methods
         try {
             Map<String, Boolean> paymentMethods = paymentService.getAvailablePaymentMethods();
             model.addAttribute("paymentMethods", paymentMethods);
+
+            // Add PayPal client ID if available
+            if (!paypalClientId.isEmpty()) {
+                model.addAttribute("paypalClientId", paypalClientId);
+                log.debug("PayPal Client ID added to model: {}", paypalClientId);
+            }
         } catch (Exception e) {
             log.debug("PaymentService not available, using default payment options");
             // Provide default payment options
@@ -86,9 +102,21 @@ public class CheckoutController {
     public String processCheckout(@Valid @ModelAttribute Order order,
                                   BindingResult bindingResult,
                                   @RequestParam(required = false) String paymentMethod,
+                                  @RequestParam(required = false) String paypalTransactionId,
                                   HttpSession session,
                                   Model model,
                                   RedirectAttributes redirectAttributes) {
+
+        log.info("POST /checkout/submit paymentMethod={}, paypalTxn={}", paymentMethod, paypalTransactionId);
+        if (bindingResult.hasErrors()) {
+            bindingResult.getAllErrors().forEach(err -> log.warn("Checkout validation error: {}", err));
+        }
+
+        log.info("=== CHECKOUT SUBMISSION RECEIVED ===");
+        log.info("Payment Method: {}", paymentMethod);
+        log.info("PayPal Transaction ID: {}", paypalTransactionId);
+        log.info("Customer Name: {}", order.getCustomerName());
+        log.info("Customer Email: {}", order.getCustomerEmail());
 
         Cart cart = cartService.getCart(session);
 
@@ -98,12 +126,27 @@ public class CheckoutController {
             return "redirect:/cart";
         }
 
+        // Validate payment method selection
+        if (paymentMethod == null || paymentMethod.isEmpty()) {
+            bindingResult.rejectValue("notes", "paymentMethod.required", "Please select a payment method");
+            log.warn("Payment method not selected");
+        }
+
         if (bindingResult.hasErrors()) {
+            log.debug("Validation errors found: {}", bindingResult.getAllErrors());
             model.addAttribute("cart", cart);
             // Safe fallback for payment methods
             try {
-                model.addAttribute("paymentMethods", paymentService.getAvailablePaymentMethods());
+                Map<String, Boolean> paymentMethods = paymentService.getAvailablePaymentMethods();
+                model.addAttribute("paymentMethods", paymentMethods);
+                log.debug("Payment methods added to error model: {}", paymentMethods);
+
+                if (!paypalClientId.isEmpty()) {
+                    model.addAttribute("paypalClientId", paypalClientId);
+                    log.debug("PayPal Client ID added to error model: {}", paypalClientId);
+                }
             } catch (Exception e) {
+                log.warn("PaymentService not available during error handling", e);
                 model.addAttribute("paymentMethods", Map.of("manual", true));
             }
             model.addAttribute("pageTitle", "Checkout - Artspiration by Aqsa");
@@ -113,6 +156,9 @@ public class CheckoutController {
         try {
             // Create individual orders for each cart item
             Long firstOrderId = null;
+            boolean isPaypalPayment = "paypal".equals(paymentMethod) && paypalTransactionId != null;
+
+            log.info("Creating orders for {} cart items", cart.getItems().size());
 
             for (CartItem item : cart.getItems()) {
                 Order itemOrder = new Order();
@@ -123,37 +169,66 @@ public class CheckoutController {
                 itemOrder.setProduct(item.getProduct());
                 itemOrder.setQuantity(item.getQuantity());
                 itemOrder.setTotalAmount(item.getSubtotal());
-                itemOrder.setStatus(Order.OrderStatus.PENDING);
                 itemOrder.setNotes(order.getNotes());
 
+                // Set order status based on payment method
+                if (isPaypalPayment) {
+                    itemOrder.setStatus(Order.OrderStatus.CONFIRMED); // PayPal payment completed
+                    itemOrder.setNotes((order.getNotes() != null ? order.getNotes() + "\n" : "") +
+                            "PayPal Transaction ID: " + paypalTransactionId);
+                    log.info("Setting order status to CONFIRMED for PayPal payment");
+                } else {
+                    itemOrder.setStatus(Order.OrderStatus.PENDING); // Manual payment pending
+                    log.info("Setting order status to PENDING for manual payment");
+                }
+
                 Order savedOrder = orderService.save(itemOrder);
+                log.info("Order saved with ID: {}", savedOrder.getId());
 
                 if (firstOrderId == null) {
                     firstOrderId = savedOrder.getId();
                 }
 
-                // FIXED: Send confirmation email with correct method signature
+                // Send confirmation email
                 try {
                     emailService.sendOrderConfirmationEmail(savedOrder);
+                    log.info("Confirmation email sent for order {}", savedOrder.getId());
                 } catch (Exception e) {
                     log.error("Failed to send order confirmation email for order {}", savedOrder.getId(), e);
                     // Don't fail the entire checkout process for email issues
                 }
             }
 
+            // Process PayPal payment if applicable
+            if (isPaypalPayment) {
+                try {
+                    boolean paymentConfirmed = paymentService.processPaymentConfirmation(
+                            "paypal", paypalTransactionId, firstOrderId);
+
+                    if (paymentConfirmed) {
+                        log.info("PayPal payment confirmed for transaction: {}", paypalTransactionId);
+                    } else {
+                        log.warn("PayPal payment verification failed for transaction: {}", paypalTransactionId);
+                    }
+                } catch (Exception e) {
+                    log.error("Error processing PayPal payment confirmation", e);
+                }
+            }
+
             // Associate cart with customer email
             cartService.associateCartWithCustomer(session, order.getCustomerEmail());
 
-            // Mark cart as converted to order
+            // Mark cart as converted to order (this will change status to CONVERTED_TO_ORDER)
             cartService.markCartAsConverted(cart);
+            log.info("Cart marked as converted to order");
 
-            // Handle payment method selection
-            if ("manual".equals(paymentMethod)) {
+            // Set success message based on payment method
+            if (isPaypalPayment) {
                 redirectAttributes.addFlashAttribute("successMessage",
-                        "Your order has been submitted! Please check your email for payment instructions.");
+                        "Your order and payment have been processed successfully! You'll receive a confirmation email shortly.");
             } else {
                 redirectAttributes.addFlashAttribute("successMessage",
-                        "Your order has been submitted successfully! We'll contact you within 24 hours to confirm details and arrange payment.");
+                        "Your order has been submitted! Please check your email for payment instructions.");
             }
 
             redirectAttributes.addAttribute("orderId", firstOrderId);
@@ -161,6 +236,7 @@ public class CheckoutController {
                 redirectAttributes.addAttribute("paymentMethod", paymentMethod);
             }
 
+            log.info("Checkout completed successfully, redirecting to confirmation");
             return "redirect:/checkout/confirmation";
 
         } catch (Exception e) {
@@ -170,7 +246,11 @@ public class CheckoutController {
             model.addAttribute("cart", cart);
             // Safe fallback for payment methods
             try {
-                model.addAttribute("paymentMethods", paymentService.getAvailablePaymentMethods());
+                Map<String, Boolean> paymentMethods = paymentService.getAvailablePaymentMethods();
+                model.addAttribute("paymentMethods", paymentMethods);
+                if (!paypalClientId.isEmpty()) {
+                    model.addAttribute("paypalClientId", paypalClientId);
+                }
             } catch (Exception ex) {
                 model.addAttribute("paymentMethods", Map.of("manual", true));
             }
@@ -186,9 +266,12 @@ public class CheckoutController {
     public String checkoutConfirmation(@RequestParam(required = false) Long orderId,
                                        @RequestParam(required = false) String paymentMethod,
                                        Model model) {
+        log.info("Displaying confirmation page for order: {}, payment method: {}", orderId, paymentMethod);
+
         if (orderId != null) {
             orderService.findById(orderId).ifPresent(order -> {
                 model.addAttribute("order", order);
+                log.info("Order found and added to model: {}", order.getId());
 
                 // Generate payment options if PaymentService is available and needed
                 if (paymentMethod != null && !"manual".equals(paymentMethod)) {
@@ -201,6 +284,8 @@ public class CheckoutController {
                     }
                 }
             });
+        } else {
+            log.warn("No order ID provided for confirmation page");
         }
 
         model.addAttribute("pageTitle", "Order Confirmation - Artspiration by Aqsa");
@@ -208,8 +293,7 @@ public class CheckoutController {
     }
 
     /**
-     * Process payment confirmation (webhook endpoint) - OPTIONAL
-     * Only available if PaymentService is implemented
+     * Process payment confirmation (webhook endpoint)
      */
     @PostMapping("/checkout/payment-confirmation")
     @ResponseBody
@@ -217,7 +301,9 @@ public class CheckoutController {
                                                               @RequestParam String transactionId,
                                                               @RequestParam Long orderId) {
         try {
-            // Check if PaymentService is available
+            log.info("Payment confirmation received: method={}, transactionId={}, orderId={}",
+                    paymentMethod, transactionId, orderId);
+
             boolean success = paymentService.processPaymentConfirmation(paymentMethod, transactionId, orderId);
 
             if (success) {
@@ -225,12 +311,12 @@ public class CheckoutController {
                 orderService.findById(orderId).ifPresent(order -> {
                     order.setStatus(Order.OrderStatus.CONFIRMED);
                     orderService.save(order);
+                    log.info("Order status updated to CONFIRMED for order: {}", orderId);
 
-                    // FIXED: Send payment confirmation email with correct method
+                    // Send payment confirmation email
                     try {
-                        // For now, just send regular order confirmation
-                        // If you want payment-specific email, add that method to EmailService
                         emailService.sendOrderConfirmationEmail(order);
+                        log.info("Payment confirmation email sent for order: {}", orderId);
                     } catch (Exception e) {
                         log.error("Failed to send payment confirmation email", e);
                     }
@@ -276,7 +362,11 @@ public class CheckoutController {
         model.addAttribute("order", order);
         // Safe fallback for payment methods
         try {
-            model.addAttribute("paymentMethods", paymentService.getAvailablePaymentMethods());
+            Map<String, Boolean> paymentMethods = paymentService.getAvailablePaymentMethods();
+            model.addAttribute("paymentMethods", paymentMethods);
+            if (!paypalClientId.isEmpty()) {
+                model.addAttribute("paypalClientId", paypalClientId);
+            }
         } catch (Exception e) {
             model.addAttribute("paymentMethods", Map.of("manual", true));
         }
@@ -284,5 +374,60 @@ public class CheckoutController {
         model.addAttribute("pageTitle", "Guest Checkout - Artspiration by Aqsa");
 
         return "checkout/checkout";
+    }
+
+
+    @RestController
+    @RequestMapping("/api/paypal")
+    public static class PaypalApiController {
+
+        @Value("${app.payment.paypal.client-id:}")
+        private String paypalClientId;
+
+        @Value("${app.payment.paypal.client-secret:}")
+        private String paypalClientSecret;
+
+        private final RestTemplate rest = new RestTemplate();
+
+        @PostMapping("/capture")
+        public ResponseEntity<Map<String,Object>> capture(@RequestBody Map<String,String> body) {
+            String orderID = body.get("orderID");
+            if (orderID == null || orderID.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error","MISSING_ORDER_ID"));
+            }
+            try {
+                // 1) Get OAuth token
+                HttpHeaders tokenHdrs = new HttpHeaders();
+                tokenHdrs.setBasicAuth(paypalClientId, paypalClientSecret);
+                tokenHdrs.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+                MultiValueMap<String,String> form = new LinkedMultiValueMap<>();
+                form.add("grant_type","client_credentials");
+                Map<?,?> tokenResp = rest.postForObject(
+                        "https://api-m.sandbox.paypal.com/v1/oauth2/token",
+                        new HttpEntity<>(form, tokenHdrs), Map.class);
+                String accessToken = (String) tokenResp.get("access_token");
+
+                // 2) Capture the order
+                HttpHeaders capHdrs = new HttpHeaders();
+                capHdrs.setBearerAuth(accessToken);
+                capHdrs.setContentType(MediaType.APPLICATION_JSON);
+                Map<?,?> captureResp = rest.postForObject(
+                        "https://api-m.sandbox.paypal.com/v2/checkout/orders/" + orderID + "/capture",
+                        new HttpEntity<>("{}", capHdrs), Map.class);
+
+                // Normalize and return the important bits
+                Map<String,Object> out = new HashMap<>();
+                out.put("id", captureResp.get("id"));
+                out.put("status", captureResp.get("status"));
+                out.put("raw", captureResp);
+                return ResponseEntity.ok(out);
+
+            } catch (Exception e) {
+                return ResponseEntity.status(502).body(Map.of(
+                        "error","CAPTURE_FAILED",
+                        "message", e.getMessage()
+                ));
+            }
+        }
     }
 }

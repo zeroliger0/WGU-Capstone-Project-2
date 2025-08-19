@@ -228,67 +228,196 @@ public class EmailService {
     }
 
     /**
-     * Helper method to send email
-     */
-    private void sendEmail(String to, String subject, String content) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromEmail);
-        message.setTo(to);
-        message.setSubject(subject);
-        message.setText(content);
-
-        mailSender.send(message);
-        log.debug("Email sent: {} -> {}", fromEmail, to);
-    }
-
-    /**
-     * Helper method to send email with custom reply-to
-     */
-    private void sendEmailWithReplyTo(String to, String subject, String content, String replyTo) {
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(fromEmail);
-        message.setTo(to);
-        message.setSubject(subject);
-        message.setText(content);
-        message.setReplyTo(replyTo);
-
-        mailSender.send(message);
-        log.debug("Email sent with reply-to: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
-    }
-
-    /**
      * Send order confirmation email to customer
      */
     public void sendOrderConfirmationEmail(Order order) {
         try {
-            String subject = "Order Confirmation - Artspiration by Aqsa";
-            String content = String.format("""
-                Dear %s,
-                
-                Thank you for your order! Here are the details:
-                
-                Product: %s
-                Total Amount: $%.2f
-                Order ID: #%d
-                
-                We'll process your order and keep you updated on the progress.
-                
-                Best regards,
-                Aqsa
-                Artspiration by Aqsa
-                """,
-                    order.getCustomerName(),
-                    order.getProduct() != null ? order.getProduct().getTitle() : "Custom Order",
-                    order.getTotalAmount(),
-                    order.getId()
-            );
+            log.info("=== Sending Order Confirmation Email ===");
+            log.info("Order ID: {}", order.getId());
+            log.info("Customer: {}", order.getCustomerName());
+            log.info("Email: {}", order.getCustomerEmail());
+            log.info("Order Status: {}", order.getStatus());
+            log.info("Total Amount: ${}", order.getTotalAmount());
+
+            boolean isPaypalOrder = order.getNotes() != null && order.getNotes().contains("PayPal Transaction ID");
+            boolean isManualPayment = !isPaypalOrder;
+
+            String subject;
+            String content;
+
+            if (isPaypalOrder) {
+                // PayPal payment completed
+                subject = "Order Confirmed & Payment Received - Artspiration by Aqsa";
+                content = String.format("""
+                    Dear %s,
+                    
+                    Wonderful! Your order has been confirmed and your payment has been successfully processed through PayPal.
+                    
+                    ORDER DETAILS:
+                    Order ID: #%d
+                    Product: %s
+                    Quantity: %d
+                    Total Amount: $%.2f
+                    Status: CONFIRMED & PAID
+                    
+                    SHIPPING INFORMATION:
+                    %s
+                    
+                    Your artwork will be carefully prepared and shipped to you. You'll receive tracking information once your order ships.
+                    
+                    Thank you for choosing Artspiration by Aqsa! I'm excited to share this beautiful piece with you.
+                    
+                    Best regards,
+                    Aqsa
+                    Artspiration by Aqsa
+                    %s
+                    
+                    Questions? Reply to this email or contact me directly.
+                    """,
+                        order.getCustomerName(),
+                        order.getId(),
+                        order.getProduct() != null ? order.getProduct().getTitle() : "Custom Order",
+                        order.getQuantity(),
+                        order.getTotalAmount(),
+                        order.getShippingAddress() != null ? order.getShippingAddress() : "Address to be confirmed",
+                        BUSINESS_EMAIL
+                );
+            } else {
+                // Manual payment - send payment instructions
+                subject = "Order Received - Payment Instructions Inside - Artspiration by Aqsa";
+                content = String.format("""
+                    Dear %s,
+                    
+                    Thank you for your order! I've received your request and I'm excited to create this beautiful piece for you.
+                    
+                    ORDER DETAILS:
+                    Order ID: #%d
+                    Product: %s
+                    Quantity: %d
+                    Total Amount: $%.2f
+                    Status: PENDING PAYMENT
+                    
+                    SHIPPING INFORMATION:
+                    %s
+                    
+                    PAYMENT INSTRUCTIONS:
+                    To complete your order, please send payment using one of these methods:
+                    
+                    💳 PREFERRED: Venmo
+                    Send $%.2f to: @AqsaArt
+                    Include your order ID (#%d) in the memo
+                    
+                    💳 ALTERNATIVE: Zelle
+                    Send $%.2f to: %s
+                    Include your order ID (#%d) in the memo
+                    
+                    💳 PayPal (if you prefer)
+                    Send $%.2f to: %s
+                    Use "Friends & Family" to avoid fees
+                    Include your order ID (#%d) in the note
+                    
+                    Once payment is received, I'll confirm your order and begin preparing your artwork for shipment.
+                    
+                    WHAT HAPPENS NEXT:
+                    1. Send payment using one of the methods above
+                    2. I'll confirm receipt and update your order status
+                    3. Your artwork will be carefully prepared and packaged
+                    4. You'll receive tracking information when it ships
+                    
+                    Please send payment within 48 hours to secure your order. If you have any questions or need alternative payment arrangements, just reply to this email.
+                    
+                    Thank you for supporting handcrafted art!
+                    
+                    Best regards,
+                    Aqsa
+                    Artspiration by Aqsa
+                    %s
+                    
+                    Questions? Reply to this email or contact me directly.
+                    """,
+                        order.getCustomerName(),
+                        order.getId(),
+                        order.getProduct() != null ? order.getProduct().getTitle() : "Custom Order",
+                        order.getQuantity(),
+                        order.getTotalAmount(),
+                        order.getShippingAddress() != null ? order.getShippingAddress() : "Address to be confirmed",
+                        order.getTotalAmount(), // Venmo amount
+                        order.getId(), // Venmo memo
+                        order.getTotalAmount(), // Zelle amount
+                        BUSINESS_EMAIL, // Zelle email
+                        order.getId(), // Zelle memo
+                        order.getTotalAmount(), // PayPal amount
+                        BUSINESS_EMAIL, // PayPal email
+                        order.getId(), // PayPal note
+                        BUSINESS_EMAIL
+                );
+            }
 
             sendEmail(order.getCustomerEmail(), subject, content);
-            log.info("✅ Order confirmation email sent to {}", order.getCustomerEmail());
+            log.info("✅ Order confirmation email sent successfully to {}", order.getCustomerEmail());
+
+            // Also send a copy to business for manual payment orders
+            if (isManualPayment) {
+                sendOrderNotificationToBusiness(order);
+            }
 
         } catch (Exception e) {
             log.error("❌ Failed to send order confirmation email to {}", order.getCustomerEmail(), e);
             throw new RuntimeException("Failed to send order confirmation email", e);
+        }
+    }
+
+    /**
+     * Send order notification to business email
+     */
+    private void sendOrderNotificationToBusiness(Order order) {
+        try {
+            String subject = "New Order Received - #" + order.getId();
+            String content = String.format("""
+                New order received on the website:
+                
+                ORDER DETAILS:
+                Order ID: #%d
+                Customer: %s
+                Email: %s
+                Phone: %s
+                Product: %s
+                Quantity: %d
+                Total: $%.2f
+                Status: %s
+                
+                SHIPPING ADDRESS:
+                %s
+                
+                NOTES:
+                %s
+                
+                NEXT STEPS:
+                - Customer has been sent payment instructions
+                - Monitor for payment confirmation
+                - Prepare artwork once payment received
+                
+                Customer email: %s
+                """,
+                    order.getId(),
+                    order.getCustomerName(),
+                    order.getCustomerEmail(),
+                    order.getCustomerPhone() != null ? order.getCustomerPhone() : "Not provided",
+                    order.getProduct() != null ? order.getProduct().getTitle() : "Custom Order",
+                    order.getQuantity(),
+                    order.getTotalAmount(),
+                    order.getStatus(),
+                    order.getShippingAddress() != null ? order.getShippingAddress() : "Not provided",
+                    order.getNotes() != null ? order.getNotes() : "None",
+                    order.getCustomerEmail()
+            );
+
+            sendEmailWithReplyTo(BUSINESS_EMAIL, subject, content, order.getCustomerEmail());
+            log.info("✅ Order notification sent to business for order {}", order.getId());
+
+        } catch (Exception e) {
+            log.error("❌ Failed to send order notification to business for order {}", order.getId(), e);
+            // Don't throw exception - this is a nice-to-have notification
         }
     }
 
@@ -334,6 +463,53 @@ public class EmailService {
         } catch (Exception e) {
             log.error("❌ Failed to send custom order confirmation email to {}", order.getCustomerEmail(), e);
             throw new RuntimeException("Failed to send custom order confirmation email", e);
+        }
+    }
+
+    /**
+     * Helper method to send email
+     */
+    private void sendEmail(String to, String subject, String content) {
+        try {
+            log.debug("Preparing to send email to: {}", to);
+            log.debug("Subject: {}", subject);
+            log.debug("From email configured: {}", fromEmail);
+
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromEmail);
+            message.setTo(to);
+            message.setSubject(subject);
+            message.setText(content);
+
+            mailSender.send(message);
+            log.debug("✅ Email sent successfully: {} -> {}", fromEmail, to);
+
+        } catch (Exception e) {
+            log.error("❌ Failed to send email to {}: {}", to, e.getMessage(), e);
+            throw e; // Re-throw to let caller handle
+        }
+    }
+
+    /**
+     * Helper method to send email with custom reply-to
+     */
+    private void sendEmailWithReplyTo(String to, String subject, String content, String replyTo) {
+        try {
+            log.debug("Preparing to send email with reply-to: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
+
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(fromEmail);
+            message.setTo(to);
+            message.setSubject(subject);
+            message.setText(content);
+            message.setReplyTo(replyTo);
+
+            mailSender.send(message);
+            log.debug("✅ Email with reply-to sent successfully: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
+
+        } catch (Exception e) {
+            log.error("❌ Failed to send email with reply-to to {}: {}", to, e.getMessage(), e);
+            throw e; // Re-throw to let caller handle
         }
     }
 }
