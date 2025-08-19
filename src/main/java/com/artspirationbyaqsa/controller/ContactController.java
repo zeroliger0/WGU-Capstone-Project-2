@@ -37,22 +37,44 @@ public class ContactController {
                                     BindingResult bindingResult,
                                     RedirectAttributes redirectAttributes) {
 
+        log.info("=== CONTACT FORM SUBMISSION ===");
+        log.info("Name: {}", form.getName());
+        log.info("Email: {}", form.getEmail());
+        log.info("Subject: {}", form.getSubject());
+
         if (bindingResult.hasErrors()) {
+            log.warn("Contact form has validation errors: {}", bindingResult.getAllErrors());
             return "contact";
         }
 
         try {
-            // Send email using the email service
-            emailService.sendContactEmail(form);
+            // Try to send email, but don't fail if email service is not configured
+            try {
+                emailService.sendContactEmail(form);
+                log.info("✅ Contact email sent successfully");
 
-            log.info("Contact form submitted: name={}, email={}, subject={}",
-                    form.getName(), form.getEmail(), form.getSubject());
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Thank you for your message! I'll get back to you within 24 hours.");
+            } catch (Exception emailError) {
+                log.warn("❌ Email service failed, but logging contact form submission: {}", emailError.getMessage());
 
-            redirectAttributes.addFlashAttribute("successMessage",
-                    "Thank you for your message! I'll get back to you within 24 hours.");
+                // Log the contact form details for manual follow-up
+                log.info("=== CONTACT FORM DETAILS (EMAIL FAILED) ===");
+                log.info("Name: {}", form.getName());
+                log.info("Email: {}", form.getEmail());
+                log.info("Phone: {}", form.getPhone());
+                log.info("Subject: {}", form.getSubject());
+                log.info("Message: {}", form.getMessage());
+                log.info("=== END CONTACT FORM DETAILS ===");
+
+                // Still show success to user, but mention direct email as backup
+                redirectAttributes.addFlashAttribute("successMessage",
+                        "Thank you for your message! I've received your contact form. " +
+                                "I'll get back to you within 24 hours. If urgent, you can also email me directly at artspirationbyaqsa@gmail.com");
+            }
 
         } catch (Exception e) {
-            log.error("Error sending contact email", e);
+            log.error("❌ Unexpected error processing contact form", e);
             redirectAttributes.addFlashAttribute("errorMessage",
                     "Sorry, there was an error sending your message. Please try again or email me directly at artspirationbyaqsa@gmail.com");
         }

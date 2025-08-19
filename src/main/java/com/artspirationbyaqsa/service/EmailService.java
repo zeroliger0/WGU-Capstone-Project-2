@@ -26,6 +26,9 @@ public class EmailService {
     @Value("${spring.mail.username}")
     private String fromEmail;
 
+    @Value("${spring.mail.from:${spring.mail.username}}")
+    private String mailFromAddress;
+
     /**
      * Send booking confirmation email to customer
      */
@@ -70,6 +73,12 @@ public class EmailService {
      * Send contact form email to business
      */
     public void sendContactEmail(ContactForm form) {
+        log.info("=== ATTEMPTING TO SEND CONTACT EMAIL ===");
+        log.info("From: {}", form.getEmail());
+        log.info("To: {}", BUSINESS_EMAIL);
+        log.info("Subject: {}", form.getSubject());
+        log.info("Configured from email: {}", fromEmail);
+
         try {
             // Send to business
             String businessSubject = "Contact Form: " + form.getSubject();
@@ -102,7 +111,9 @@ public class EmailService {
             sendContactConfirmationEmail(form);
 
         } catch (Exception e) {
-            log.error("❌ Failed to send contact form email from {}", form.getEmail(), e);
+            log.error("❌ Failed to send contact form email from {} to {}: {}",
+                    form.getEmail(), BUSINESS_EMAIL, e.getMessage(), e);
+            log.error("Email configuration - fromEmail: {}, host: smtp.gmail.com", fromEmail);
             throw new RuntimeException("Failed to send contact form email", e);
         }
     }
@@ -473,21 +484,34 @@ public class EmailService {
      */
     private void sendEmail(String to, String subject, String content) {
         try {
-            log.debug("Preparing to send email to: {}", to);
-            log.debug("Subject: {}", subject);
-            log.debug("From email configured: {}", fromEmail);
+            log.info("=== SENDING EMAIL ===");
+            log.info("To: {}", to);
+            log.info("Subject: {}", subject);
+            log.info("From: {}", fromEmail);
+
+            if (fromEmail == null || fromEmail.trim().isEmpty()) {
+                throw new RuntimeException("Email configuration error: fromEmail is not configured");
+            }
+
+            String actualFromEmail = mailFromAddress != null && !mailFromAddress.trim().isEmpty()
+                    ? mailFromAddress : fromEmail;
 
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
+            message.setFrom(actualFromEmail);
             message.setTo(to);
             message.setSubject(subject);
             message.setText(content);
 
+            log.info("Attempting to send via JavaMailSender...");
             mailSender.send(message);
-            log.debug("✅ Email sent successfully: {} -> {}", fromEmail, to);
+            log.info("✅ Email sent successfully: {} -> {}", actualFromEmail, to);
 
         } catch (Exception e) {
-            log.error("❌ Failed to send email to {}: {}", to, e.getMessage(), e);
+            log.error("❌ Failed to send email to {}: {}", to, e.getMessage());
+            log.error("Email configuration check:");
+            log.error("  - fromEmail: {}", actualFromEmail);
+            log.error("  - mailSender: {}", mailSender != null ? "configured" : "null");
+            log.error("Full error: ", e);
             throw e; // Re-throw to let caller handle
         }
     }
@@ -499,15 +523,22 @@ public class EmailService {
         try {
             log.debug("Preparing to send email with reply-to: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
 
+            if (fromEmail == null || fromEmail.trim().isEmpty()) {
+                throw new RuntimeException("Email configuration error: fromEmail is not configured");
+            }
+
+            String actualFromEmail = mailFromAddress != null && !mailFromAddress.trim().isEmpty()
+                    ? mailFromAddress : fromEmail;
+
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(fromEmail);
+            message.setFrom(actualFromEmail);
             message.setTo(to);
             message.setSubject(subject);
             message.setText(content);
             message.setReplyTo(replyTo);
 
             mailSender.send(message);
-            log.debug("✅ Email with reply-to sent successfully: {} -> {} (reply-to: {})", fromEmail, to, replyTo);
+            log.debug("✅ Email with reply-to sent successfully: {} -> {} (reply-to: {})", actualFromEmail, to, replyTo);
 
         } catch (Exception e) {
             log.error("❌ Failed to send email with reply-to to {}: {}", to, e.getMessage(), e);
