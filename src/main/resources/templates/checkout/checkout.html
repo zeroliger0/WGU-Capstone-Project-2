@@ -76,14 +76,12 @@
                 radio.addEventListener('change', handlePaymentMethodChange);
             });
 
-            // Form submission handler
+            // Form submission handler - SIMPLIFIED
             form.addEventListener('submit', function(e) {
                 const selectedPaymentMethod = document.querySelector('input[name="paymentMethod"]:checked');
 
                 console.log('=== FORM SUBMISSION STARTED ===');
                 console.log('Selected payment method:', selectedPaymentMethod ? selectedPaymentMethod.value : 'NONE');
-                console.log('Form action:', form.action);
-                console.log('Form method:', form.method);
 
                 if (!selectedPaymentMethod) {
                     e.preventDefault();
@@ -97,59 +95,15 @@
                     return false;
                 }
 
-                // For manual payment - validate and proceed
+                // For manual payment - just show loading and let form submit
                 console.log('Processing manual payment submission...');
-
-                // Basic validation
-                const requiredFields = form.querySelectorAll('[required]');
-                let isValid = true;
-
-                requiredFields.forEach(field => {
-                    if (!field.value.trim()) {
-                        field.classList.add('is-invalid');
-                        isValid = false;
-                        console.log('Missing required field:', field.name || field.id);
-                    } else {
-                        field.classList.remove('is-invalid');
-                        console.log('Valid field:', field.name || field.id, 'Value:', field.value.substring(0, 20) + '...');
-                    }
-                });
-
-                // Email validation
-                const emailField = document.getElementById('customerEmail');
-                if (emailField && emailField.value) {
-                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                    if (!emailRegex.test(emailField.value)) {
-                        emailField.classList.add('is-invalid');
-                        isValid = false;
-                        console.log('Invalid email format');
-                    } else {
-                        console.log('Email validation passed');
-                    }
-                }
-
-                if (!isValid) {
-                    e.preventDefault();
-                    console.log('Form validation FAILED - preventing submission');
-                    alert('Please fill in all required fields correctly.');
-                    const firstError = form.querySelector('.is-invalid');
-                    if (firstError) {
-                        firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        firstError.focus();
-                    }
-                    return false;
-                }
-
-                // Show loading state for manual payment
-                console.log('Form validation passed - submitting...');
                 if (submitButton) {
                     submitButton.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Processing Order...';
                     submitButton.disabled = true;
                 }
 
-                console.log('Allowing form to submit normally...');
-                // DO NOT call e.preventDefault() here - let the form submit naturally
-                // The form will now submit to the server at /checkout/submit
+                // Allow form to submit normally
+                return true;
             });
 
             // Load PayPal SDK if available
@@ -228,9 +182,23 @@
                 createOrder: function(data, actions) {
                     console.log('Creating PayPal order...');
 
-                    // Validate form before creating order
-                    if (!validateFormForPayPal()) {
-                        return Promise.reject(new Error('Form validation failed'));
+                    // Simple validation - just check required fields are filled
+                    const form = document.getElementById('checkoutForm');
+                    const requiredFields = form.querySelectorAll('[required]');
+                    let hasEmptyFields = false;
+
+                    requiredFields.forEach(field => {
+                        if (!field.value.trim()) {
+                            hasEmptyFields = true;
+                            field.classList.add('is-invalid');
+                        } else {
+                            field.classList.remove('is-invalid');
+                        }
+                    });
+
+                    if (hasEmptyFields) {
+                        alert('Please fill out all required fields before using PayPal.');
+                        return Promise.reject(new Error('Required fields missing'));
                     }
 
                     return actions.order.create({
@@ -249,44 +217,14 @@
                         paypalContainer.innerHTML = '<div class="text-center p-3"><i class="bi bi-hourglass-split me-2"></i>Processing payment...</div>';
                     }
 
-                    // 🔒 Server-side capture (avoids browser cookie/session flakiness)
-                    return fetch('/api/paypal/capture', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ orderID: data.orderID })
-                    })
-                        .then(async (res) => {
-                            console.log('Capture HTTP status:', res.status);   // <— add
-                            if (!res.ok) throw new Error('Capture HTTP ' + res.status);  // <— add
-                            return res.json();
-                        })
-                        .then(result => {
-                            console.log('Server capture result:', result);
-                            if (result.status === 'COMPLETED') {
-                                submitPayPalOrder({ id: result.id || data.orderID });
-                            } else {
-                                alert('Error processing PayPal payment. Please try again.');
-                                const c = document.getElementById('paypal-button-container');
-                                if (c) { c.innerHTML = ''; initializePayPal(); }
-                            }
-                        })
-                        .catch(err => {
-                            console.error('Server capture error:', err);
-                            alert('Error processing PayPal payment. Please try again.');
-                            const c = document.getElementById('paypal-button-container');
-                            if (c) { c.innerHTML = ''; initializePayPal(); }
-                        });
+                    // Directly submit the form with PayPal transaction ID
+                    console.log('PayPal payment approved, submitting form...');
+                    submitPayPalOrder(data.orderID);
+                    return Promise.resolve();
                 },
                 onError: function(err) {
                     console.error('PayPal Error:', err);
-
-                    // Check if it's a validation error vs actual PayPal error
-                    if (err && err.message && err.message.includes('Form validation failed')) {
-                        // Don't show error for validation - the validation function already showed a message
-                        console.log('PayPal payment blocked due to form validation');
-                    } else {
-                        alert('There was an error processing your PayPal payment. Please try again or use email invoice option.');
-                    }
+                    alert('There was an error processing your PayPal payment. Please try again or use email invoice option.');
                 },
                 onCancel: function(data) {
                     console.log('PayPal payment cancelled:', data);
@@ -300,62 +238,9 @@
             });
         }
 
-        function validateFormForPayPal() {
-            const form = document.getElementById('checkoutForm');
-            if (!form) {
-                console.error('Form not found for validation');
-                return false;
-            }
-
-            const requiredFields = form.querySelectorAll('[required]');
-            let isValid = true;
-            let missingFields = [];
-
-            requiredFields.forEach(field => {
-                if (!field.value.trim()) {
-                    field.classList.add('is-invalid');
-                    isValid = false;
-                    // Get user-friendly field name
-                    const label = form.querySelector(`label[for="${field.id}"]`);
-                    const fieldName = label ? label.textContent.replace('*', '').trim() : field.name;
-                    missingFields.push(fieldName);
-                    console.log('Required field missing:', field.id || field.name);
-                } else {
-                    field.classList.remove('is-invalid');
-                }
-            });
-
-            // Email validation
-            const emailField = document.getElementById('customerEmail');
-            if (emailField && emailField.value) {
-                const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                if (!emailRegex.test(emailField.value)) {
-                    emailField.classList.add('is-invalid');
-                    isValid = false;
-                    missingFields.push('Valid email address');
-                }
-            }
-
-            if (!isValid) {
-                const fieldsList = missingFields.length > 1
-                    ? missingFields.slice(0, -1).join(', ') + ' and ' + missingFields.slice(-1)
-                    : missingFields[0];
-
-                alert(`Please complete the following required fields before using PayPal:\n\n${fieldsList}\n\nFill out the form first, then click the PayPal button.`);
-
-                const firstError = form.querySelector('.is-invalid');
-                if (firstError) {
-                    firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    firstError.focus();
-                }
-            }
-
-            return isValid;
-        }
-
-        function submitPayPalOrder(paypalDetails) {
+        function submitPayPalOrder(transactionId) {
             console.log('=== Submitting PayPal Order ===');
-            console.log('PayPal Details:', paypalDetails);
+            console.log('Transaction ID:', transactionId);
 
             const form = document.getElementById('checkoutForm');
             if (!form) {
@@ -376,7 +261,7 @@
                 const paypalInput = document.createElement('input');
                 paypalInput.type = 'hidden';
                 paypalInput.name = 'paypalTransactionId';
-                paypalInput.value = paypalDetails.id;
+                paypalInput.value = transactionId;
                 form.appendChild(paypalInput);
 
                 const methodInput = document.createElement('input');
@@ -386,7 +271,7 @@
                 form.appendChild(methodInput);
 
                 console.log('Form updated with PayPal data:', {
-                    transactionId: paypalDetails.id,
+                    transactionId: transactionId,
                     paymentMethod: 'paypal'
                 });
 
@@ -400,56 +285,6 @@
             }
         }
 
-        // Real-time validation setup
-        document.addEventListener('DOMContentLoaded', function() {
-            // Email validation
-            const emailField = document.getElementById('customerEmail');
-            if (emailField) {
-                emailField.addEventListener('blur', function() {
-                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                    if (this.value && emailRegex.test(this.value)) {
-                        this.classList.remove('is-invalid');
-                        this.classList.add('is-valid');
-                    } else if (this.value) {
-                        this.classList.add('is-invalid');
-                        this.classList.remove('is-valid');
-                    }
-                });
-            }
-
-            // Phone number formatting
-            const phoneField = document.getElementById('customerPhone');
-            if (phoneField) {
-                phoneField.addEventListener('input', function() {
-                    let value = this.value.replace(/\D/g, '');
-                    if (value.length >= 6) {
-                        value = value.replace(/(\d{3})(\d{3})(\d{4})/, '($1) $2-$3');
-                    } else if (value.length >= 3) {
-                        value = value.replace(/(\d{3})(\d{0,3})/, '($1) $2');
-                    }
-                    this.value = value;
-                });
-            }
-
-            // Required field validation
-            document.querySelectorAll('[required]').forEach(field => {
-                field.addEventListener('blur', function() {
-                    if (this.value.trim()) {
-                        this.classList.remove('is-invalid');
-                        this.classList.add('is-valid');
-                    } else {
-                        this.classList.add('is-invalid');
-                        this.classList.remove('is-valid');
-                    }
-                });
-
-                field.addEventListener('input', function() {
-                    if (this.classList.contains('is-invalid') && this.value.trim()) {
-                        this.classList.remove('is-invalid');
-                    }
-                });
-            });
-        });
     </script>
 </head>
 <body>
@@ -528,15 +363,12 @@
 
                             <!-- Phone -->
                             <div class="mb-3">
-                                <label for="customerPhone" class="form-label">Phone Number</label>
+                                <label for="customerPhone" class="form-label">Phone Number (Optional)</label>
                                 <input type="tel"
                                        class="form-control"
                                        id="customerPhone"
                                        th:field="*{customerPhone}"
-                                       th:classappend="${#fields.hasErrors('customerPhone')} ? 'is-invalid' : ''"
-                                       placeholder="(555) 123-4567">
-                                <div class="invalid-feedback" th:if="${#fields.hasErrors('customerPhone')}"
-                                     th:errors="*{customerPhone}">Phone number error</div>
+                                       placeholder="(555) 123-4567 (optional)">
                                 <small class="text-muted">Optional - for delivery coordination</small>
                             </div>
                         </div>

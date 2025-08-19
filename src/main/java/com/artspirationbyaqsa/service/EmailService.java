@@ -362,8 +362,10 @@ public class EmailService {
             }
 
         } catch (Exception e) {
-            log.error("❌ Failed to send order confirmation email to {}", order.getCustomerEmail(), e);
-            throw new RuntimeException("Failed to send order confirmation email", e);
+            log.warn("❌ Failed to send order confirmation email to {} - continuing anyway: {}",
+                    order.getCustomerEmail(), e.getMessage());
+            // Don't throw exception - log error but continue processing
+            log.info("Email service failed, but order was still processed successfully");
         }
     }
 

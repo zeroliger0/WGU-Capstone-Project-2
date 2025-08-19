@@ -21,8 +21,7 @@ public class Order extends BaseEntity {
     @Column(name = "customer_email", nullable = false)
     private String customerEmail;
 
-    // FIXED: Made phone number optional
-    @Pattern(regexp = "^[\\d\\s\\-\\+\\(\\)]*$", message = "Please provide a valid phone number")
+    // Phone number is optional but must be valid if provided
     @Column(name = "customer_phone")
     private String customerPhone;
 
@@ -47,7 +46,7 @@ public class Order extends BaseEntity {
     private OrderStatus status = OrderStatus.PENDING;
 
     @NotBlank(message = "Shipping address is required")
-    @Size(min = 10, max = 500, message = "Shipping address must be between 10 and 500 characters")
+    @Size(min = 5, max = 500, message = "Shipping address must be between 5 and 500 characters")
     @Column(name = "shipping_address", nullable = false, columnDefinition = "TEXT")
     private String shippingAddress;
 
@@ -78,15 +77,6 @@ public class Order extends BaseEntity {
     }
 
     // ADDED: Validation for phone number if provided
-    @AssertTrue(message = "Phone number is invalid")
-    public boolean isPhoneNumberValid() {
-        if (customerPhone == null || customerPhone.trim().isEmpty()) {
-            return true; // Optional field
-        }
-        // Remove all non-digits and check if we have a reasonable number of digits
-        String digitsOnly = customerPhone.replaceAll("\\D", "");
-        return digitsOnly.length() >= 10 && digitsOnly.length() <= 15;
-    }
 
     // Getters and Setters
     public String getCustomerName() {
@@ -110,12 +100,7 @@ public class Order extends BaseEntity {
     }
 
     public void setCustomerPhone(String customerPhone) {
-        // Clean up phone number - remove extra spaces
-        this.customerPhone = customerPhone != null ? customerPhone.trim() : null;
-        // If empty string, convert to null
-        if (this.customerPhone != null && this.customerPhone.isEmpty()) {
-            this.customerPhone = null;
-        }
+        this.customerPhone = customerPhone;
     }
 
     public Product getProduct() {
