@@ -10,22 +10,40 @@
     </div>
 
     <!-- Filters (optional – wire these in your controller if you like) -->
-    <form class="row g-2 mb-3" th:action="@{/admin/reports}" method="get">
-        <div class="col-auto">
-            <label class="form-label">From</label>
-            <input class="form-control" type="date" name="from" th:value="${from}">
+    <div class="card mb-4">
+        <div class="card-body">
+            <form class="row g-3" th:action="@{/admin/reports}" method="get">
+                <div class="col-auto">
+                    <label for="fromDate" class="form-label">From Date</label>
+                    <input id="fromDate" class="form-control" type="date" name="from" th:value="${from}">
+                </div>
+                <div class="col-auto">
+                    <label for="toDate" class="form-label">To Date</label>
+                    <input id="toDate" class="form-control" type="date" name="to" th:value="${to}">
+                </div>
+                <div class="col-auto align-self-end">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="bi bi-play-fill me-1"></i>Run Report
+                    </button>
+                    <a class="btn btn-outline-secondary" th:href="@{/admin/reports/export(from=${from},to=${to})}">
+                        <i class="bi bi-download me-1"></i>Export CSV
+                    </a>
+                    <a class="btn btn-outline-info" th:href="@{/admin/reports}">
+                        <i class="bi bi-arrow-clockwise me-1"></i>Reset
+                    </a>
+                </div>
+            </form>
         </div>
-        <div class="col-auto">
-            <label class="form-label">To</label>
-            <input class="form-control" type="date" name="to" th:value="${to}">
-        </div>
-        <div class="col-auto align-self-end">
-            <button class="btn btn-primary" type="submit">Run</button>
-            <a class="btn btn-outline-secondary" th:href="@{/admin/reports/export}">Export CSV</a>
-        </div>
-    </form>
+    </div>
 
     <h2 class="h5 mt-4">Orders</h2>
+    <div class="mb-2">
+        <small class="text-muted">
+            Showing orders created between
+            <strong th:text="${from}">start date</strong> and
+            <strong th:text="${to}">end date</strong>
+        </small>
+    </div>
     <table class="table table-sm table-bordered align-middle">
         <thead>
         <tr>
@@ -54,6 +72,13 @@
     </table>
 
     <h2 class="h5 mt-4">Bookings</h2>
+    <div class="mb-2">
+        <small class="text-muted">
+            Showing bookings created between
+            <strong th:text="${from}">start date</strong> and
+            <strong th:text="${to}">end date</strong>
+        </small>
+    </div>
     <table class="table table-sm table-bordered align-middle">
         <thead>
         <tr>

@@ -3,6 +3,7 @@ package com.artspirationbyaqsa.service;
 import com.artspirationbyaqsa.model.BookingRequest;
 import com.artspirationbyaqsa.model.Order;
 import com.artspirationbyaqsa.model.Product;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -55,8 +56,12 @@ public class ReportService {
     }
 
     public Map<String, Object> generateBookingsReport(LocalDateTime startDate, LocalDateTime endDate) {
-        List<BookingRequest> bookings = bookingService.findByDateRange(
-                startDate.toLocalDate(), endDate.toLocalDate());
+        List<BookingRequest> bookings = bookingService.findByDateRange(startDate.toLocalDate(), endDate.toLocalDate());
+
+        // Also get bookings by creation date for reports
+        Page<BookingRequest> bookingsByCreatedDate = bookingService.searchBookings(null, startDate, endDate, null,
+                org.springframework.data.domain.PageRequest.of(0, 1000));
+        List<BookingRequest> allBookings = bookingsByCreatedDate.getContent();
 
         Map<String, Object> report = new HashMap<>();
         report.put("title", "Bookings Report - " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMM dd, yyyy")));
@@ -64,15 +69,15 @@ public class ReportService {
         report.put("type", "bookings");
         report.put("startDate", startDate);
         report.put("endDate", endDate);
-        report.put("totalRecords", bookings.size());
-        report.put("data", bookings);
+        report.put("totalRecords", allBookings.size());
+        report.put("data", allBookings);
 
         // Summary statistics
         Map<String, Object> summary = new HashMap<>();
-        summary.put("totalBookings", bookings.size());
-        summary.put("pendingBookings", bookings.stream().filter(b -> b.getStatus() == BookingRequest.BookingStatus.PENDING).count());
-        summary.put("confirmedBookings", bookings.stream().filter(b -> b.getStatus() == BookingRequest.BookingStatus.CONFIRMED).count());
-        summary.put("totalEstimatedRevenue", bookings.stream()
+        summary.put("totalBookings", allBookings.size());
+        summary.put("pendingBookings", allBookings.stream().filter(b -> b.getStatus() == BookingRequest.BookingStatus.PENDING).count());
+        summary.put("confirmedBookings", allBookings.stream().filter(b -> b.getStatus() == BookingRequest.BookingStatus.CONFIRMED).count());
+        summary.put("totalEstimatedRevenue", allBookings.stream()
                 .filter(b -> b.getStatus() == BookingRequest.BookingStatus.COMPLETED && b.getEstimatedPrice() != null)
                 .map(BookingRequest::getEstimatedPrice)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
@@ -84,8 +89,9 @@ public class ReportService {
     public Map<String, Object> generateRevenueReport(LocalDateTime startDate, LocalDateTime endDate) {
         BigDecimal orderRevenue = orderService.calculateTotalRevenue(startDate, endDate);
 
-        List<BookingRequest> completedBookings = bookingService.findByDateRange(
-                        startDate.toLocalDate(), endDate.toLocalDate()).stream()
+        Page<BookingRequest> bookingsByCreatedDate = bookingService.searchBookings(null, startDate, endDate, null,
+                org.springframework.data.domain.PageRequest.of(0, 1000));
+        List<BookingRequest> completedBookings = bookingsByCreatedDate.getContent().stream()
                 .filter(b -> b.getStatus() == BookingRequest.BookingStatus.COMPLETED)
                 .toList();
 

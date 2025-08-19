@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,7 +44,7 @@ public class BookingService extends BaseService<BookingRequest> {
     }
 
     // Advanced search with multiple criteria
-    public Page<BookingRequest> searchBookings(String query, LocalDate startDate, LocalDate endDate,
+    public Page<BookingRequest> searchBookings(String query, LocalDateTime startDate, LocalDateTime endDate,
                                                BookingRequest.BookingStatus status, Pageable pageable) {
         return bookingRepository.searchBookings(query, startDate, endDate, status, pageable);
     }

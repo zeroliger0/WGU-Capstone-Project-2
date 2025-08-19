@@ -15,6 +15,10 @@ import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.NoSuchElementException;
 
@@ -22,6 +26,8 @@ import java.util.NoSuchElementException;
 @RequestMapping("/admin/products")
 @RequiredArgsConstructor
 public class AdminProductController {
+
+    private static final Logger log = LoggerFactory.getLogger(AdminProductController.class);
 
     private final ProductService productService;
 
@@ -101,5 +107,47 @@ public class AdminProductController {
 
         // Preserve current page when returning to list
         return "redirect:/admin/products" + (page != null ? "?page=" + page : "");
+    }
+
+    /** EXPORT CSV */
+    @GetMapping("/export")
+    @ResponseBody
+    public ResponseEntity<String> exportProducts(@RequestParam(defaultValue = "csv") String format) {
+        try {
+            var products = productService.findAll(org.springframework.data.domain.Pageable.unpaged()).getContent();
+
+            StringBuilder csv = new StringBuilder();
+            csv.append("ID,Title,Category,Price,Available,Dimensions,Materials,Created\n");
+
+            for (Product product : products) {
+                csv.append(String.format("%d,\"%s\",\"%s\",%.2f,%s,\"%s\",\"%s\",\"%s\"\n",
+                        product.getId(),
+                        escapeCSV(product.getTitle()),
+                        product.getCategory(),
+                        product.getPrice(),
+                        product.getIsAvailable() ? "Yes" : "No",
+                        escapeCSV(product.getDimensions()),
+                        escapeCSV(product.getMaterials()),
+                        product.getCreatedAt() != null ? product.getCreatedAt().toString() : ""
+                ));
+            }
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.add("Content-Disposition", "attachment; filename=products-export.csv");
+            headers.add("Content-Type", "text/csv");
+
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(csv.toString());
+
+        } catch (Exception e) {
+            log.error("Error exporting products", e);
+            return ResponseEntity.internalServerError().body("Error exporting products: " + e.getMessage());
+        }
+    }
+
+    private String escapeCSV(String value) {
+        if (value == null) return "";
+        return value.replace("\"", "\"\"");
     }
 }

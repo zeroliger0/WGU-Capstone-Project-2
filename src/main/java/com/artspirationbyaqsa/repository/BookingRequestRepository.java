@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -20,12 +21,12 @@ public interface BookingRequestRepository extends BaseRepository<BookingRequest>
             "(:query IS NULL OR LOWER(b.customerName) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
             "LOWER(b.customerEmail) LIKE LOWER(CONCAT('%', :query, '%')) OR " +
             "LOWER(b.location) LIKE LOWER(CONCAT('%', :query, '%'))) AND " +
-            "(:startDate IS NULL OR b.eventDate >= :startDate) AND " +
-            "(:endDate IS NULL OR b.eventDate <= :endDate) AND " +
+            "(:startDate IS NULL OR b.createdAt >= :startDate) AND " +
+            "(:endDate IS NULL OR b.createdAt <= :endDate) AND " +
             "(:status IS NULL OR b.status = :status)")
     Page<BookingRequest> searchBookings(@Param("query") String query,
-                                        @Param("startDate") LocalDate startDate,
-                                        @Param("endDate") LocalDate endDate,
+                                        @Param("startDate") LocalDateTime startDate,
+                                        @Param("endDate") LocalDateTime endDate,
                                         @Param("status") BookingRequest.BookingStatus status,
                                         Pageable pageable);
 

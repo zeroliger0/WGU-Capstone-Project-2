@@ -56,7 +56,7 @@ public class ProductController {
 
         // Echo filters back to the view so the UI can show current selections
         model.addAttribute("q", q);
-        model.addAttribute("query", q); // Add this for template compatibility
+        model.addAttribute("query", q); // Keep for backward compatibility
         model.addAttribute("category", category);
         model.addAttribute("minPrice", minPrice);
         model.addAttribute("maxPrice", maxPrice);

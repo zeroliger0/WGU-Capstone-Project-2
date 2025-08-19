@@ -16,6 +16,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
@@ -235,7 +237,35 @@ public class AdminController {
 
     // Reports
     @GetMapping("/reports")
-    public String reports(Model model) {
+    public String reports(@RequestParam(required = false) String from,
+                          @RequestParam(required = false) String to,
+                          Model model) {
+        // Get default date range (last 30 days)
+        LocalDateTime endDate = LocalDateTime.now();
+        LocalDateTime startDate = endDate.minusDays(30);
+
+        // Override with provided dates if available
+        if (from != null && !from.isEmpty()) {
+            try {
+                startDate = LocalDateTime.parse(from + "T00:00:00");
+            } catch (Exception e) {
+                log.warn("Invalid start date format: {}", from);
+            }
+        }
+
+        if (to != null && !to.isEmpty()) {
+            try {
+                endDate = LocalDateTime.parse(to + "T23:59:59");
+            } catch (Exception e) {
+                log.warn("Invalid end date format: {}", to);
+            }
+        }
+
+        // Get data for the default view
+        model.addAttribute("orders", orderService.findByDateRange(startDate, endDate));
+        model.addAttribute("bookings", bookingService.findByDateRange(startDate.toLocalDate(), endDate.toLocalDate()));
+        model.addAttribute("from", from != null ? from : startDate.toLocalDate().toString());
+        model.addAttribute("to", to != null ? to : endDate.toLocalDate().toString());
         model.addAttribute("pageTitle", "Reports - Admin");
         return "admin/reports";
     }
@@ -335,6 +365,63 @@ public class AdminController {
         }
 
         return "redirect:/admin/orders";
+    }
+
+    @GetMapping("/reports/export")
+    @ResponseBody
+    public ResponseEntity<String> exportReports(@RequestParam(required = false) String from,
+                                                @RequestParam(required = false) String to) {
+        try {
+            LocalDateTime startDate = from != null ? LocalDateTime.parse(from + "T00:00:00") : LocalDateTime.now().minusMonths(1);
+            LocalDateTime endDate = to != null ? LocalDateTime.parse(to + "T23:59:59") : LocalDateTime.now();
+
+            var orders = orderService.findByDateRange(startDate, endDate);
+            var bookings = bookingService.findByDateRange(startDate.toLocalDate(), endDate.toLocalDate());
+
+            StringBuilder csv = new StringBuilder();
+            csv.append("Type,ID,Customer,Email,Amount,Status,Date\n");
+
+            // Add orders
+            for (Order order : orders) {
+                csv.append(String.format("Order,%d,\"%s\",\"%s\",%.2f,\"%s\",\"%s\"\n",
+                        order.getId(),
+                        escapeCSV(order.getCustomerName()),
+                        escapeCSV(order.getCustomerEmail()),
+                        order.getTotalAmount(),
+                        order.getStatus(),
+                        order.getCreatedAt() != null ? order.getCreatedAt().toString() : ""
+                ));
+            }
+
+            // Add bookings
+            for (BookingRequest booking : bookings) {
+                csv.append(String.format("Booking,%d,\"%s\",\"%s\",%.2f,\"%s\",\"%s\"\n",
+                        booking.getId(),
+                        escapeCSV(booking.getCustomerName()),
+                        escapeCSV(booking.getCustomerEmail()),
+                        booking.getEstimatedPrice() != null ? booking.getEstimatedPrice() : 0.0,
+                        booking.getStatus(),
+                        booking.getCreatedAt() != null ? booking.getCreatedAt().toString() : ""
+                ));
+            }
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.add("Content-Disposition", "attachment; filename=reports-export.csv");
+            headers.add("Content-Type", "text/csv");
+
+            return ResponseEntity.ok()
+                    .headers(headers)
+                    .body(csv.toString());
+
+        } catch (Exception e) {
+            log.error("Error exporting reports", e);
+            return ResponseEntity.internalServerError().body("Error exporting reports: " + e.getMessage());
+        }
+    }
+
+    private String escapeCSV(String value) {
+        if (value == null) return "";
+        return value.replace("\"", "\"\"");
     }
 
     // Helper method to determine if this is a custom art order
