@@ -1,7 +1,6 @@
 {
   "build": {
-    "builder": "NIXPACKS",
-    "buildCommand": "chmod +x ./mvnw && ./mvnw clean package -DskipTests"
+    "builder": "nixpacks"
   },
   "deploy": {
     "startCommand": "java -Dserver.port=$PORT -Dspring.profiles.active=prod -jar target/artspiration-by-aqsa-1.0.0.jar",

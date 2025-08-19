@@ -1,5 +1,10 @@
 [phases.build]
-cmds = ["chmod +x ./mvnw", "./mvnw clean package -DskipTests"]
+cmds = [
+    "chmod +x ./mvnw",
+    "./mvnw --version",
+    "./mvnw clean compile -DskipTests -q",
+    "./mvnw package -DskipTests -q"
+]
 
 [phases.start]
 cmd = "java -Dserver.port=$PORT -Dspring.profiles.active=prod -jar target/artspiration-by-aqsa-1.0.0.jar"
