@@ -507,6 +507,8 @@ public class EmailService {
             log.info("✅ Email sent successfully: {} -> {}", actualFromEmail, to);
 
         } catch (Exception e) {
+            String actualFromEmail = mailFromAddress != null && !mailFromAddress.trim().isEmpty()
+                    ? mailFromAddress : fromEmail;
             log.error("❌ Failed to send email to {}: {}", to, e.getMessage());
             log.error("Email configuration check:");
             log.error("  - fromEmail: {}", actualFromEmail);
