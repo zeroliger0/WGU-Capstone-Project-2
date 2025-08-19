@@ -1,0 +1,10 @@
+{
+  "build": {
+    "builder": "NIXPACKS"
+  },
+  "deploy": {
+    "startCommand": "java -Dserver.port=$PORT -Dspring.profiles.active=prod -jar target/artspiration-by-aqsa-1.0.0.jar",
+    "healthcheckPath": "/",
+    "healthcheckTimeout": 300
+  }
+}
