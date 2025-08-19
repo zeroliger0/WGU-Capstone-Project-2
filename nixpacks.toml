@@ -1,9 +1,9 @@
 [phases.build]
 cmds = [
-    "chmod +x ./mvnw",
-    "./mvnw --version",
-    "./mvnw clean compile -DskipTests -q",
-    "./mvnw package -DskipTests -q"
+    "apt-get update && apt-get install -y maven",
+    "mvn --version",
+    "mvn clean compile -DskipTests -q",
+    "mvn package -DskipTests -q"
 ]
 
 [phases.start]
