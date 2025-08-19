@@ -35,14 +35,19 @@ public class CartService {
      */
     public Cart getOrCreateCart(HttpSession session) {
         String sessionId = session.getId();
+        log.info("=== GET OR CREATE CART ===");
+        log.info("Session ID: {}", sessionId);
 
         // Find all active carts for this session
         List<Cart> existingCarts = cartRepository.findBySessionIdAndStatusOrderByCreatedAtDesc(
                 sessionId, Cart.CartStatus.ACTIVE);
 
+        log.info("Found {} existing carts for session", existingCarts.size());
+
         if (!existingCarts.isEmpty()) {
             // Use the most recent cart
             Cart cart = existingCarts.get(0);
+            log.info("Using existing cart: ID={}, Items={}", cart.getId(), cart.getTotalItems());
 
             // If there are duplicates, clean them up
             if (existingCarts.size() > 1) {
@@ -52,16 +57,21 @@ public class CartService {
 
             // Extend expiration on access
             cart.extendExpiration(CART_EXPIRATION_HOURS);
-            return cartRepository.save(cart);
+            Cart savedCart = cartRepository.save(cart);
+            log.info("Cart extended and saved: ID={}", savedCart.getId());
+            return savedCart;
         }
 
         // Create new cart
+        log.info("Creating new cart for session {}", sessionId);
         Cart newCart = new Cart();
         newCart.setSessionId(sessionId);
         newCart.setStatus(Cart.CartStatus.ACTIVE);
         newCart.extendExpiration(CART_EXPIRATION_HOURS);
 
-        return cartRepository.save(newCart);
+        Cart savedCart = cartRepository.save(newCart);
+        log.info("New cart created: ID={}", savedCart.getId());
+        return savedCart;
     }
 
     /**
@@ -191,12 +201,17 @@ public class CartService {
      */
     public Cart getCart(HttpSession session) {
         String sessionId = session.getId();
+        log.info("=== GET CART (READ-ONLY) ===");
+        log.info("Session ID: {}", sessionId);
 
         // Find all active carts for this session
         List<Cart> existingCarts = cartRepository.findBySessionIdAndStatusOrderByCreatedAtDesc(
                 sessionId, Cart.CartStatus.ACTIVE);
 
+        log.info("Found {} existing carts for session", existingCarts.size());
+
         if (existingCarts.isEmpty()) {
+            log.info("No existing carts found, returning empty cart");
             // Return empty cart if none exists
             Cart emptyCart = new Cart();
             emptyCart.setSessionId(sessionId);
@@ -205,6 +220,8 @@ public class CartService {
 
         // Use the most recent cart
         Cart cart = existingCarts.get(0);
+        log.info("Using existing cart: ID={}, Items={}, Total=${}",
+                cart.getId(), cart.getTotalItems(), cart.getTotalAmount());
 
         // If there are duplicates, clean them up
         if (existingCarts.size() > 1) {
@@ -212,6 +229,7 @@ public class CartService {
             cleanupDuplicateCarts(existingCarts);
             // Reload the cart after cleanup
             cart = cartRepository.findById(cart.getId()).orElse(cart);
+            log.info("Cart reloaded after cleanup: ID={}", cart.getId());
         }
 
         return cart;

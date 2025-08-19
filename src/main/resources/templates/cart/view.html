@@ -182,7 +182,7 @@
         </div>
 
         <!-- Related Products -->
-        <div class="row mt-5" th:unless="${#lists.isEmpty(cart.items)}">
+        <div class="row mt-5" th:if="${cart != null and !#lists.isEmpty(cart.items)}">
             <div class="col">
                 <h3 class="mb-4">You Might Also Like</h3>
                 <div class="row">

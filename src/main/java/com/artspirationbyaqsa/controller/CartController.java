@@ -28,17 +28,28 @@ public class CartController {
      */
     @GetMapping("/cart")
     public String viewCart(HttpSession session, Model model) {
+        log.info("=== CART VIEW REQUEST ===");
+        log.info("Session ID: {}", session.getId());
+
         try {
             Cart cart = cartService.getCart(session);
+            log.info("Cart loaded: ID={}, Items={}, Total=${}",
+                    cart.getId(), cart.getTotalItems(), cart.getTotalAmount());
+
             model.addAttribute("cart", cart);
             model.addAttribute("pageTitle", "Shopping Cart - Artspiration by Aqsa");
 
-            log.debug("Cart loaded for session {}: {} items", session.getId(), cart.getTotalItems());
+            log.info("Cart view successful - returning cart/view template");
             return "cart/view";
         } catch (Exception e) {
-            log.error("Error loading cart for session {}", session.getId(), e);
-            model.addAttribute("errorMessage", "There was an error loading your cart. Please try again.");
-            return "error";
+            log.error("=== CART VIEW ERROR ===", e);
+            log.error("Session ID: {}", session.getId());
+            log.error("Error type: {}", e.getClass().getSimpleName());
+            log.error("Error message: {}", e.getMessage());
+
+            // Return to gallery with error message instead of error page
+            model.addAttribute("errorMessage", "There was an error loading your cart: " + e.getMessage());
+            return "redirect:/products/gallery";
         }
     }
 
