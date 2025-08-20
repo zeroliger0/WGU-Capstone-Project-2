@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Custom Art Request</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+    <style>
+        .feature-icon{font-size:2rem;line-height:1}
+        .small-muted{font-size:.9rem;color:#6c757d}
+        .card-soft{border:1px solid rgba(0,0,0,.06)}
+        .hint{font-size:.9rem;color:#6c757d}
+        .price-badge{font-weight:700}
+        .preview-img{width:100%;max-height:240px;object-fit:cover;display:none}
+        .list-check li::marker{content:"✓ ";color:#198754;font-weight:600}
+        .required::after{content:" *";color:#dc3545}
+    </style>
+</head>
+<body>
+<section layout:fragment="content">
+    <div class="container py-5">
+
+        <div class="text-center mb-5">
+            <h1 class="display-5 fw-bold">Request Custom Art</h1>
+            <p class="lead text-muted">Tell me what you have in mind—size, style, colors, deadline—and I’ll bring it to life.</p>
+        </div>
+
+        <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+
+        <div class="row g-4">
+            <!-- LEFT: Form -->
+            <div class="col-lg-8">
+                <div class="card card-soft shadow-sm">
+                    <div class="card-body p-4 p-lg-5">
+
+                        <form id="customArtForm" th:action="@{/orders/custom}" method="post">
+                            <input th:if="${_csrf != null}" type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+
+                            <!-- Hidden fields required by the controller -->
+                            <input type="hidden" name="eventType" value="CUSTOM"/>
+                            <input type="hidden" name="guestCount" value="1"/>
+                            <input type="hidden" id="estimatedPriceHidden" name="estimatedPrice" value=""/>
+
+                            <!-- Contact -->
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label for="name" class="form-label required">Your Name</label>
+                                    <input id="name" name="customerName" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="email" class="form-label required">Email</label>
+                                    <input id="email" name="customerEmail" type="email" class="form-control" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="phone" class="form-label">Phone</label>
+                                    <input id="phone" name="customerPhone" class="form-control">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="location" class="form-label required">Shipping Address / Location</label>
+                                    <input id="location" name="location" class="form-control" placeholder="City, State or full address" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="referenceUrl" class="form-label">Reference Image URL</label>
+                                    <input id="referenceUrl" name="referenceUrl" type="url" class="form-control"
+                                           placeholder="https://example.com/reference.jpg">
+                                    <div class="hint mt-1">If you have inspiration photos, paste a link here.</div>
+                                </div>
+                                <div class="col-12">
+                                    <img id="refPreview" class="preview-img rounded mt-2" alt="Reference preview">
+                                </div>
+                            </div>
+
+                            <hr class="my-4"/>
+
+                            <!-- Project Details -->
+                            <div class="mb-3">
+                                <label for="details" class="form-label required">Tell me about your piece</label>
+                                <textarea id="details" name="specialRequests" rows="5" class="form-control" required></textarea>
+                            </div>
+
+                            <div class="row g-3">
+                                <!-- Size -->
+                                <div class="col-md-6">
+                                    <label for="size" class="form-label required">Canvas Size</label>
+                                    <select id="size" class="form-select" required>
+                                        <option value="" selected disabled>Choose a size…</option>
+                                        <option value="8x10">8” x 10”</option>
+                                        <option value="11x14">11” x 14”</option>
+                                        <option value="16x20">16” x 20”</option>
+                                        <option value="18x24">18” x 24”</option>
+                                        <option value="24x36">24” x 36”</option>
+                                    </select>
+                                    <div class="small-muted mt-1">
+                                        Estimated price: <span id="price" class="price-badge">$—</span>
+                                    </div>
+                                </div>
+
+                                <!-- Materials -->
+                                <div class="col-md-6">
+                                    <label class="form-label">Preferred Materials</label>
+                                    <div class="row gx-3 gy-2">
+                                        <div class="col-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="materials" value="Acrylic" id="mAcrylic">
+                                                <label class="form-check-label" for="mAcrylic">Acrylic Paint</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="materials" value="Watercolor" id="mWater">
+                                                <label class="form-check-label" for="mWater">Watercolor</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="materials" value="Oil" id="mOil">
+                                                <label class="form-check-label" for="mOil">Oil Paint</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="materials" value="Ink" id="mInk">
+                                                <label class="form-check-label" for="mInk">Ink</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="materials" value="Gold Leaf" id="mGold">
+                                                <label class="form-check-label" for="mGold">Gold Leaf</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Deadline -->
+                                <div class="col-md-6">
+                                    <label for="neededBy" class="form-label">Needed By</label>
+                                    <input id="neededBy" name="eventDate" type="date" class="form-control">
+                                    <div class="hint mt-1">If you have a deadline, add it here.</div>
+                                </div>
+                            </div>
+
+                            <hr class="my-4"/>
+
+                            <!-- Terms -->
+                            <div class="form-check mb-3">
+                                <input class="form-check-input" type="checkbox" id="terms" name="terms" required>
+                                <label class="form-check-label required" for="terms">
+                                    I understand custom art requires a non-refundable deposit and production time varies by size & detail.
+                                </label>
+                            </div>
+
+                            <div class="d-grid d-sm-flex gap-2">
+                                <button class="btn btn-primary btn-lg" type="submit">
+                                    <span class="material-icons align-middle me-1">send</span>Submit Request
+                                </button>
+                                <a href="/contact" class="btn btn-outline-secondary btn-lg">
+                                    <span class="material-icons align-middle me-1">mail</span>Have questions?
+                                </a>
+                            </div>
+                        </form>
+
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT: Sidebar / Extras -->
+            <div class="col-lg-4">
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="material-icons feature-icon me-2">brush</span>
+                            <h5 class="mb-0">What you’ll get</h5>
+                        </div>
+                        <ul class="list-unstyled list-check ms-1 mt-3">
+                            <li>One-of-a-kind artwork made just for you</li>
+                            <li>Progress updates & approval checkpoints</li>
+                            <li>Varnish/protective finish on canvas pieces</li>
+                            <li>Optional framing guidance</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="material-icons feature-icon me-2">monetization_on</span>
+                            <h5 class="mb-0">Typical pricing</h5>
+                        </div>
+                        <div class="small-muted">Prices vary by size & complexity. Current baseline:</div>
+                        <ul class="mt-2 mb-0">
+                            <li>8×10 — $120</li>
+                            <li>11×14 — $180</li>
+                            <li>16×20 — $320</li>
+                            <li>18×24 — $420</li>
+                            <li>24×36 — $700</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="card border-0 bg-light">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center mb-2">
+                            <span class="material-icons feature-icon me-2">chat</span>
+                            <h5 class="mb-0">Need help deciding?</h5>
+                        </div>
+                        <p class="mb-2 small-muted">Describe your space and I’ll recommend sizes, styles, and color palettes.</p>
+                        <a href="/contact" class="btn btn-outline-primary btn-sm">
+                            <span class="material-icons align-middle me-1">support_agent</span>Contact me
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Tiny bit of JS to update price, preview, and bundle extra fields into specialRequests -->
+    <script>
+        const SIZE_PRICES = {"8x10":120,"11x14":180,"16x20":320,"18x24":420,"24x36":700};
+
+        const form = document.getElementById('customArtForm');
+        const sizeEl = document.getElementById('size');
+        const priceEl = document.getElementById('price');
+        const refUrlEl = document.getElementById('referenceUrl');
+        const refImg = document.getElementById('refPreview');
+        const estInput = document.getElementById('estimatedPriceHidden');
+        const special = document.getElementById('details');
+
+        function updatePrice(){
+            const key = sizeEl.value;
+            priceEl.textContent = key && SIZE_PRICES[key] ? `$${SIZE_PRICES[key].toLocaleString()}` : '$—';
+            estInput.value = key && SIZE_PRICES[key] ? SIZE_PRICES[key] : '';
+        }
+        function updatePreview(){
+            const url = (refUrlEl.value || '').trim();
+            if (!url){ refImg.style.display = 'none'; refImg.removeAttribute('src'); return; }
+            try{
+                new URL(url);
+                refImg.src = url;
+                refImg.style.display = 'block';
+            }catch{ refImg.style.display = 'none'; }
+        }
+
+        form.addEventListener('submit', () => {
+            const size = sizeEl.value;
+            const mats = Array.from(document.querySelectorAll('input[name="materials"]:checked')).map(i=>i.value).join(', ');
+            const ref = (refUrlEl.value || '').trim();
+            const extras = [];
+            if (size) extras.push(`Size: ${size}`);
+            if (mats) extras.push(`Materials: ${mats}`);
+            if (ref)  extras.push(`Reference: ${ref}`);
+            if (extras.length){
+                const block = extras.join(' | ');
+                special.value = special.value ? (special.value + "\n\n" + block) : block;
+            }
+            updatePrice(); // ensure estimatedPrice is set
+        });
+
+        sizeEl?.addEventListener('change', updatePrice);
+        refUrlEl?.addEventListener('input', updatePreview);
+    </script>
+</section>
+</body>
+</html>

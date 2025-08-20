@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title>Checkout - Artspiration by Aqsa</title>
+    <meta name="description" content="Complete your purchase of beautiful artwork">
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+
+    <!-- REMOVED: External checkout script to prevent duplicates -->
+    <!-- <script src="/js/checkout.js"></script> -->
+
+    <!-- Main checkout functionality - SINGLE IMPLEMENTATION -->
+    <script th:inline="javascript">
+        // Get cart total from Thymeleaf
+        const cartTotal = /*[[${cart.totalAmount}]]*/ 0;
+        const paypalAvailable = /*[[${paymentMethods != null and paymentMethods.paypal}]]*/ false;
+        const paypalClientId = /*[[${paypalClientId}]]*/ '';
+
+        console.log('=== CHECKOUT PAGE LOADED ===');
+        console.log('Cart Total:', cartTotal);
+        console.log('PayPal Available:', paypalAvailable);
+        console.log('PayPal Client ID:', paypalClientId ? 'Present (' + paypalClientId.length + ' chars)' : 'Missing');
+
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('=== DOM Ready - Initializing Checkout ===');
+
+            const form = document.getElementById('checkoutForm');
+            const submitButton = document.getElementById('defaultSubmitBtn');
+            const paypalContainer = document.getElementById('paypal-button-container');
+            const paypalRadio = document.getElementById('paypalPayment');
+            const manualRadio = document.getElementById('manualPayment');
+
+            if (!form) {
+                console.error('Checkout form not found!');
+                return;
+            }
+
+            console.log('Elements found:', {
+                form: !!form,
+                submitButton: !!submitButton,
+                paypalContainer: !!paypalContainer,
+                paypalRadio: !!paypalRadio,
+                manualRadio: !!manualRadio
+            });
+
+            // Payment method switching
+            function handlePaymentMethodChange() {
+                const selectedMethod = document.querySelector('input[name="paymentMethod"]:checked');
+                if (!selectedMethod) return;
+
+                console.log('Payment method changed to:', selectedMethod.value);
+
+                if (selectedMethod.value === 'paypal') {
+                    if (paypalContainer) {
+                        paypalContainer.style.display = 'block';
+                        console.log('Showing PayPal container');
+                    }
+                    if (submitButton) {
+                        submitButton.style.display = 'none';
+                        console.log('Hiding submit button');
+                    }
+                } else {
+                    if (paypalContainer) {
+                        paypalContainer.style.display = 'none';
+                        console.log('Hiding PayPal container');
+                    }
+                    if (submitButton) {
+                        submitButton.style.display = 'block';
+                        console.log('Showing submit button');
+                    }
+                }
+            }
+
+            // Add event listeners for payment method changes
+            document.querySelectorAll('input[name="paymentMethod"]').forEach(radio => {
+                radio.addEventListener('change', handlePaymentMethodChange);
+            });
+
+            // Form submission handler - SIMPLIFIED
+            form.addEventListener('submit', function(e) {
+                const selectedPaymentMethod = document.querySelector('input[name="paymentMethod"]:checked');
+
+                console.log('=== FORM SUBMISSION STARTED ===');
+                console.log('Selected payment method:', selectedPaymentMethod ? selectedPaymentMethod.value : 'NONE');
+
+                if (!selectedPaymentMethod) {
+                    e.preventDefault();
+                    alert('Please select a payment method.');
+                    return false;
+                }
+
+                if (selectedPaymentMethod.value === 'paypal') {
+                    e.preventDefault();
+                    alert('Please use the PayPal button to complete your payment.');
+                    return false;
+                }
+
+                // For manual payment - just show loading and let form submit
+                console.log('Processing manual payment submission...');
+                if (submitButton) {
+                    submitButton.innerHTML = '<i class="bi bi-hourglass-split me-2"></i>Processing Order...';
+                    submitButton.disabled = true;
+                }
+
+                // Allow form to submit normally
+                return true;
+            });
+
+            // Load PayPal SDK if available
+            if (paypalAvailable && paypalClientId) {
+                console.log('Loading PayPal SDK...');
+                loadPayPalSDK();
+            } else {
+                console.log('PayPal not available - Reasons:', {
+                    paypalAvailable: paypalAvailable,
+                    clientIdPresent: !!paypalClientId
+                });
+            }
+
+            // Initialize payment method state
+            handlePaymentMethodChange();
+        });
+
+        function loadPayPalSDK() {
+            if (typeof paypal !== 'undefined') {
+                console.log('PayPal SDK already loaded');
+                initializePayPal();
+                return;
+            }
+
+            console.log('Creating PayPal SDK script...');
+            const script = document.createElement('script');
+            script.src = `https://www.paypal.com/sdk/js?client-id=${paypalClientId}&currency=USD&intent=capture`;
+            script.setAttribute('data-partner-attribution-id', 'SpringBoot_Cart');
+
+            script.onload = function() {
+                console.log('PayPal SDK loaded successfully');
+                initializePayPal();
+            };
+
+            script.onerror = function() {
+                console.error('Failed to load PayPal SDK');
+                hidePayPalOption();
+            };
+
+            document.head.appendChild(script);
+        }
+
+        function hidePayPalOption() {
+            const paypalRadio = document.getElementById('paypalPayment');
+            if (paypalRadio) {
+                const formCheck = paypalRadio.closest('.form-check');
+                if (formCheck) {
+                    formCheck.style.display = 'none';
+                    console.log('Hidden PayPal option due to SDK failure');
+                }
+
+                // Auto-select manual payment
+                const manualRadio = document.getElementById('manualPayment');
+                if (manualRadio) {
+                    manualRadio.checked = true;
+                    // Trigger change event
+                    manualRadio.dispatchEvent(new Event('change'));
+                }
+            }
+        }
+
+        function initializePayPal() {
+            console.log('=== Initializing PayPal Buttons ===');
+
+            if (!paypalClientId) {
+                console.error('PayPal Client ID missing');
+                return;
+            }
+
+            if (typeof paypal === 'undefined') {
+                console.error('PayPal SDK not loaded');
+                return;
+            }
+
+            paypal.Buttons({
+                createOrder: function(data, actions) {
+                    console.log('Creating PayPal order...');
+
+                    // Simple validation - just check required fields are filled
+                    const form = document.getElementById('checkoutForm');
+                    const requiredFields = form.querySelectorAll('[required]');
+                    let hasEmptyFields = false;
+
+                    requiredFields.forEach(field => {
+                        if (!field.value.trim()) {
+                            hasEmptyFields = true;
+                            field.classList.add('is-invalid');
+                        } else {
+                            field.classList.remove('is-invalid');
+                        }
+                    });
+
+                    if (hasEmptyFields) {
+                        alert('Please fill out all required fields before using PayPal.');
+                        return Promise.reject(new Error('Required fields missing'));
+                    }
+
+                    return actions.order.create({
+                        purchase_units: [{
+                            amount: {
+                                value: cartTotal.toFixed(2)
+                            },
+                            description: 'Artspiration by Aqsa - Custom Artwork'
+                        }]
+                    });
+                },
+                onApprove: function (data, actions) {
+                    console.log('PayPal payment approved:', data);
+                    const paypalContainer = document.getElementById('paypal-button-container');
+                    if (paypalContainer) {
+                        paypalContainer.innerHTML = '<div class="text-center p-3"><i class="bi bi-hourglass-split me-2"></i>Processing payment...</div>';
+                    }
+
+                    // Directly submit the form with PayPal transaction ID
+                    console.log('PayPal payment approved, submitting form...');
+                    submitPayPalOrder(data.orderID);
+                    return Promise.resolve();
+                },
+                onError: function(err) {
+                    console.error('PayPal Error:', err);
+                    alert('There was an error processing your PayPal payment. Please try again or use email invoice option.');
+                },
+                onCancel: function(data) {
+                    console.log('PayPal payment cancelled:', data);
+                    alert('PayPal payment was cancelled. You can try again or use email invoice option.');
+                }
+            }).render('#paypal-button-container').then(function() {
+                console.log('PayPal buttons rendered successfully');
+            }).catch(function(error) {
+                console.error('Failed to render PayPal buttons:', error);
+                hidePayPalOption();
+            });
+        }
+
+        function submitPayPalOrder(transactionId) {
+            console.log('=== Submitting PayPal Order ===');
+            console.log('Transaction ID:', transactionId);
+
+            const form = document.getElementById('checkoutForm');
+            if (!form) {
+                console.error('Form not found for submission');
+                alert('Error: Unable to submit order. Please try again.');
+                return;
+            }
+
+            try {
+                // Clean up any existing hidden inputs
+                const existingPaypalInput = form.querySelector('input[name="paypalTransactionId"]');
+                const existingMethodInput = form.querySelector('input[name="paymentMethod"]');
+
+                if (existingPaypalInput) existingPaypalInput.remove();
+                if (existingMethodInput) existingMethodInput.remove();
+
+                // Add PayPal transaction details to form
+                const paypalInput = document.createElement('input');
+                paypalInput.type = 'hidden';
+                paypalInput.name = 'paypalTransactionId';
+                paypalInput.value = transactionId;
+                form.appendChild(paypalInput);
+
+                const methodInput = document.createElement('input');
+                methodInput.type = 'hidden';
+                methodInput.name = 'paymentMethod';
+                methodInput.value = 'paypal';
+                form.appendChild(methodInput);
+
+                console.log('Form updated with PayPal data:', {
+                    transactionId: transactionId,
+                    paymentMethod: 'paypal'
+                });
+
+                // Submit the form
+                console.log('Submitting form...');
+                form.submit();
+
+            } catch (error) {
+                console.error('Error submitting PayPal order:', error);
+                alert('Error submitting order. Please try again.');
+            }
+        }
+
+    </script>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="container py-5">
+        <!-- Breadcrumb -->
+        <nav aria-label="breadcrumb" class="mb-4">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="/">Home</a></li>
+                <li class="breadcrumb-item"><a href="/cart">Cart</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Checkout</li>
+            </ol>
+        </nav>
+
+        <!-- Page Header -->
+        <div class="row mb-4">
+            <div class="col">
+                <h1 class="display-5 fw-bold">
+                    <i class="bi bi-credit-card me-3"></i>Checkout
+                </h1>
+                <p class="lead text-muted">Complete your order details</p>
+            </div>
+        </div>
+
+        <form action="/checkout/submit"
+              th:action="@{/checkout/submit}"
+              th:object="${order}"
+              method="post"
+              novalidate
+              id="checkoutForm">
+
+            <!-- Important Notice -->
+            <div class="alert alert-info mb-4">
+                <i class="bi bi-info-circle me-2"></i>
+                <strong>Before using PayPal:</strong> Please fill out all required fields below first, then select PayPal and click the PayPal button to complete your payment.
+            </div>
+
+            <div class="row">
+                <!-- Checkout Form -->
+                <div class="col-lg-7">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-person me-2"></i>Customer Information
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Customer Name -->
+                            <div class="mb-3">
+                                <label for="customerName" class="form-label">Full Name *</label>
+                                <input type="text"
+                                       class="form-control"
+                                       id="customerName"
+                                       th:field="*{customerName}"
+                                       th:classappend="${#fields.hasErrors('customerName')} ? 'is-invalid' : ''"
+                                       placeholder="Enter your full name"
+                                       required>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('customerName')}"
+                                     th:errors="*{customerName}">Name is required</div>
+                            </div>
+
+                            <!-- Email -->
+                            <div class="mb-3">
+                                <label for="customerEmail" class="form-label">Email Address *</label>
+                                <input type="email"
+                                       class="form-control"
+                                       id="customerEmail"
+                                       th:field="*{customerEmail}"
+                                       th:classappend="${#fields.hasErrors('customerEmail')} ? 'is-invalid' : ''"
+                                       placeholder="Enter your email address"
+                                       required>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('customerEmail')}"
+                                     th:errors="*{customerEmail}">Valid email is required</div>
+                                <small class="text-muted">We'll send your order confirmation to this email</small>
+                            </div>
+
+                            <!-- Phone -->
+                            <div class="mb-3">
+                                <label for="customerPhone" class="form-label">Phone Number (Optional)</label>
+                                <input type="tel"
+                                       class="form-control"
+                                       id="customerPhone"
+                                       th:field="*{customerPhone}"
+                                       placeholder="(555) 123-4567 (optional)">
+                                <small class="text-muted">Optional - for delivery coordination</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shipping Information -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-truck me-2"></i>Shipping Information
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Shipping Address -->
+                            <div class="mb-3">
+                                <label for="shippingAddress" class="form-label">Shipping Address *</label>
+                                <textarea class="form-control"
+                                          id="shippingAddress"
+                                          th:field="*{shippingAddress}"
+                                          th:classappend="${#fields.hasErrors('shippingAddress')} ? 'is-invalid' : ''"
+                                          rows="3"
+                                          placeholder="Enter your complete shipping address including city, state, and ZIP code"
+                                          required></textarea>
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('shippingAddress')}"
+                                     th:errors="*{shippingAddress}">Shipping address is required</div>
+                            </div>
+
+                            <!-- Shipping Options -->
+                            <div class="mb-3">
+                                <label class="form-label">Shipping Method</label>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="shippingMethod" id="standardShipping" value="standard" checked>
+                                    <label class="form-check-label" for="standardShipping">
+                                        <strong>Standard Shipping</strong> - 5-7 business days
+                                        <small class="text-muted d-block">Free for orders over $100</small>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="shippingMethod" id="expeditedShipping" value="expedited">
+                                    <label class="form-check-label" for="expeditedShipping">
+                                        <strong>Expedited Shipping</strong> - 2-3 business days
+                                        <small class="text-muted d-block">Additional cost will be calculated</small>
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="shippingMethod" id="localPickup" value="pickup">
+                                    <label class="form-check-label" for="localPickup">
+                                        <strong>Local Pickup</strong> - Chicago Area
+                                        <small class="text-muted d-block">Free - Coordinate pickup time via email</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Payment Method Selection -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-credit-card me-2"></i>Payment Method
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="payment-methods">
+                                <!-- PayPal Option -->
+                                <div th:if="${paymentMethods != null and paymentMethods.paypal}" class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="paymentMethod" id="paypalPayment" value="paypal">
+                                    <label class="form-check-label" for="paypalPayment">
+                                        <i class="bi bi-paypal me-2"></i><strong>PayPal</strong>
+                                        <small class="text-muted d-block">Pay securely with your PayPal account</small>
+                                    </label>
+                                </div>
+
+                                <!-- Manual Payment Option -->
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="paymentMethod" id="manualPayment" value="manual" checked>
+                                    <label class="form-check-label" for="manualPayment">
+                                        <i class="bi bi-envelope me-2"></i><strong>Email Invoice</strong>
+                                        <small class="text-muted d-block">We'll email you payment instructions</small>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Special Instructions -->
+                    <div class="card mt-4">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-chat-text me-2"></i>Special Instructions
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label for="notes" class="form-label">Order Notes (Optional)</label>
+                                <textarea class="form-control"
+                                          id="notes"
+                                          th:field="*{notes}"
+                                          rows="3"
+                                          placeholder="Any special instructions or requests for your order..."></textarea>
+                                <small class="text-muted">Gift wrapping, special delivery instructions, etc.</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Order Summary -->
+                <div class="col-lg-5">
+                    <div class="card sticky-top" style="top: 2rem;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="bi bi-receipt me-2"></i>Order Summary
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <!-- Cart Items -->
+                            <div class="order-items mb-4">
+                                <div th:each="item : ${cart.items}" class="d-flex align-items-center mb-3 pb-3 border-bottom">
+                                    <img th:src="${item.productImageUrl}"
+                                         th:alt="${item.productTitle}"
+                                         class="rounded me-3"
+                                         style="width: 60px; height: 60px; object-fit: cover;">
+                                    <div class="flex-grow-1">
+                                        <h6 class="mb-1" th:text="${item.productTitle}">Product Title</h6>
+                                        <small class="text-muted">Qty: <span th:text="${item.quantity}">1</span></small>
+                                    </div>
+                                    <div class="text-end">
+                                        <div class="fw-bold" th:text="'$' + ${#numbers.formatDecimal(item.subtotal, 1, 2)}">$0.00</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Order Totals -->
+                            <div class="order-totals">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Subtotal:</span>
+                                    <span th:text="'$' + ${#numbers.formatDecimal(cart.totalAmount, 1, 2)}">$0.00</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Shipping:</span>
+                                    <span class="text-muted">TBD</span>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Tax:</span>
+                                    <span class="text-muted">TBD</span>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between fw-bold fs-5">
+                                    <span>Total:</span>
+                                    <span th:text="'$' + ${#numbers.formatDecimal(cart.totalAmount, 1, 2)}" id="orderTotal">$0.00</span>
+                                </div>
+                                <small class="text-muted">Final total will be calculated after shipping and tax</small>
+                            </div>
+
+                            <!-- Payment Buttons Container -->
+                            <div class="d-grid gap-2 mt-4" id="paymentButtonsContainer">
+                                <!-- PayPal Button Container (hidden by default) -->
+                                <div id="paypal-button-container" style="display: none;"></div>
+
+                                <!-- Default Submit Button -->
+                                <button type="submit" class="btn btn-primary btn-lg" id="defaultSubmitBtn">
+                                    <i class="bi bi-check-circle me-2"></i>Place Order
+                                </button>
+
+                                <a href="/cart" class="btn btn-outline-secondary">
+                                    <i class="bi bi-arrow-left me-2"></i>Back to Cart
+                                </a>
+                            </div>
+
+                            <!-- Security Notice -->
+                            <div class="mt-3 p-2 text-center">
+                                <small class="text-muted">
+                                    <i class="bi bi-lock me-1"></i>
+                                    Your information is secure and protected
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .order-items img {
+        border: 1px solid #e9ecef;
+    }
+
+    .form-check-input:checked + .form-check-label {
+        color: var(--primary-color);
+    }
+
+    .payment-info {
+        border: 1px solid #e9ecef;
+    }
+
+    @media (max-width: 992px) {
+        .sticky-top {
+            position: relative !important;
+            top: auto !important;
+        }
+    }
+</style>
+</body>
+</html>

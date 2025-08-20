@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title>Booking Confirmation - Artspiration by Aqsa</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <div class="card shadow">
+                    <div class="card-body p-5 text-center">
+                        <div class="text-success mb-4">
+                            <i class="bi bi-check-circle display-1"></i>
+                        </div>
+
+                        <h1 class="display-5 fw-bold text-success mb-3">Booking Submitted!</h1>
+
+                        <p class="lead text-muted mb-4">
+                            Thank you for your booking request. We'll contact you within 24 hours to confirm
+                            your event details and finalize the arrangements.
+                        </p>
+
+                        <!-- Booking Details -->
+                        <div th:if="${booking}" class="card bg-light mb-4">
+                            <div class="card-body">
+                                <h5 class="card-title">Booking Details</h5>
+                                <div class="row text-start">
+                                    <div class="col-md-6">
+                                        <p><strong>Event Type:</strong> <span th:text="${#strings.capitalize(#strings.toLowerCase(booking.eventType))}">Birthday</span></p>
+                                        <p><strong>Date:</strong> <span th:text="${#temporals.format(booking.eventDate, 'MMMM dd, yyyy')}"></span></p>
+                                        <p><strong>Guests:</strong> <span th:text="${booking.guestCount}">10</span></p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p><strong>Location:</strong> <span th:text="${booking.location}">Location</span></p>
+                                        <p><strong>Status:</strong> <span class="badge bg-warning">Pending</span></p>
+                                        <p><strong>Estimated Price:</strong> <span class="text-primary fw-bold" th:text="'$' + ${#numbers.formatDecimal(booking.estimatedPrice, 1, 2)}">$0.00</span></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Next Steps -->
+                        <div class="card mb-4">
+                            <div class="card-body">
+                                <h5 class="card-title">What Happens Next?</h5>
+                                <div class="row text-start">
+                                    <div class="col-md-6">
+                                        <div class="d-flex align-items-start mb-3">
+                                            <i class="bi bi-1-circle text-primary me-3 mt-1"></i>
+                                            <div>
+                                                <h6 class="mb-1">Confirmation Call</h6>
+                                                <small class="text-muted">We'll call you within 24 hours to discuss details</small>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-start mb-3">
+                                            <i class="bi bi-2-circle text-primary me-3 mt-1"></i>
+                                            <div>
+                                                <h6 class="mb-1">Event Planning</h6>
+                                                <small class="text-muted">Finalize themes, timing, and special requests</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="d-flex align-items-start mb-3">
+                                            <i class="bi bi-3-circle text-primary me-3 mt-1"></i>
+                                            <div>
+                                                <h6 class="mb-1">Event Day</h6>
+                                                <small class="text-muted">We arrive with all supplies and set up</small>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex align-items-start mb-3">
+                                            <i class="bi bi-4-circle text-primary me-3 mt-1"></i>
+                                            <div>
+                                                <h6 class="mb-1">Create & Enjoy</h6>
+                                                <small class="text-muted">Guided painting session with professional instruction</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-flex flex-column flex-sm-row gap-3 justify-content-center">
+                            <a href="/bookings/events" class="btn btn-primary">
+                                <i class="bi bi-calendar-plus me-2"></i>Book Another Event
+                            </a>
+                            <a href="/products/gallery" class="btn btn-outline-primary">
+                                <i class="bi bi-images me-2"></i>Browse Artwork
+                            </a>
+                            <a href="/" class="btn btn-outline-secondary">
+                                <i class="bi bi-house me-2"></i>Back to Home
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

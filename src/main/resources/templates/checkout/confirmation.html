@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title>Order Confirmation - Artspiration by Aqsa</title>
+    <meta name="description" content="Your order has been successfully placed">
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="container py-5">
+        <!-- Success Header -->
+        <div class="row justify-content-center">
+            <div class="col-lg-8 text-center">
+                <div class="success-icon mb-4">
+                    <i class="bi bi-check-circle-fill" style="font-size: 4rem; color: #28a745;"></i>
+                </div>
+                <h1 class="display-5 fw-bold text-success mb-3">Order Confirmed!</h1>
+                <p class="lead text-muted mb-4">
+                    Thank you for your purchase. Your order has been successfully submitted and you should receive a confirmation email shortly.
+                </p>
+            </div>
+        </div>
+
+        <!-- Order Details -->
+        <div class="row justify-content-center" th:if="${order != null}">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0">
+                            <i class="bi bi-receipt me-2"></i>Order Details
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">Order Information</h6>
+                                <p class="mb-1"><strong>Order ID:</strong> #<span th:text="${order.id}">12345</span></p>
+                                <p class="mb-1"><strong>Order Date:</strong> <span th:text="${#temporals.format(order.createdAt, 'MMM d, yyyy h:mm a')}">Jan 1, 2025</span></p>
+                                <p class="mb-1"><strong>Status:</strong>
+                                    <span class="badge bg-warning" th:text="${#strings.capitalize(#strings.toLowerCase(order.status))}">Pending</span>
+                                </p>
+                                <p class="mb-3"><strong>Total:</strong>
+                                    <span class="h5 text-primary" th:text="'$' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}">$0.00</span>
+                                </p>
+                            </div>
+                            <div class="col-md-6">
+                                <h6 class="fw-bold">Customer Information</h6>
+                                <p class="mb-1"><strong>Name:</strong> <span th:text="${order.customerName}">Customer Name</span></p>
+                                <p class="mb-1"><strong>Email:</strong> <span th:text="${order.customerEmail}">email@example.com</span></p>
+                                <p class="mb-1" th:if="${order.customerPhone}"><strong>Phone:</strong> <span th:text="${order.customerPhone}">Phone</span></p>
+                                <div class="mb-3">
+                                    <strong>Shipping Address:</strong><br>
+                                    <span th:text="${order.shippingAddress}" style="white-space: pre-line;">Shipping address</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Product Details -->
+                        <div th:if="${order.product != null}">
+                            <h6 class="fw-bold border-top pt-3">Product Ordered</h6>
+                            <div class="d-flex align-items-center">
+                                <img th:src="${order.product.displayImageUrl}"
+                                     th:alt="${order.product.title}"
+                                     class="rounded me-3"
+                                     style="width: 80px; height: 80px; object-fit: cover;"
+                                     onerror="this.src='/images/no-image.png';">
+                                <div class="flex-grow-1">
+                                    <h6 class="mb-1" th:text="${order.product.title}">Product Title</h6>
+                                    <p class="text-muted small mb-1" th:text="${order.product.description}">Product description</p>
+                                    <p class="mb-0"><strong>Quantity:</strong> <span th:text="${order.quantity}">1</span></p>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold" th:text="'$' + ${#numbers.formatDecimal(order.totalAmount, 1, 2)}">$0.00</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Notes -->
+                        <div th:if="${order.notes}" class="mt-3 border-top pt-3">
+                            <h6 class="fw-bold">Order Notes</h6>
+                            <p class="text-muted" th:text="${order.notes}">Order notes</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Next Steps -->
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8">
+                <div class="card border-primary">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="bi bi-clock me-2"></i>What Happens Next?
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="timeline">
+                            <div class="timeline-item d-flex mb-3">
+                                <div class="timeline-icon me-3">
+                                    <i class="bi bi-envelope-check text-success"></i>
+                                </div>
+                                <div>
+                                    <strong>Confirmation Email</strong>
+                                    <p class="text-muted mb-0">You'll receive a confirmation email with your order details within a few minutes.</p>
+                                </div>
+                            </div>
+                            <div class="timeline-item d-flex mb-3">
+                                <div class="timeline-icon me-3">
+                                    <i class="bi bi-person-check text-primary"></i>
+                                </div>
+                                <div>
+                                    <strong>Order Review (24 hours)</strong>
+                                    <p class="text-muted mb-0">We'll review your order and contact you to confirm details and arrange payment.</p>
+                                </div>
+                            </div>
+                            <div class="timeline-item d-flex mb-3">
+                                <div class="timeline-icon me-3">
+                                    <i class="bi bi-credit-card text-warning"></i>
+                                </div>
+                                <div>
+                                    <strong>Payment Processing</strong>
+                                    <p class="text-muted mb-0">Once confirmed, we'll send you a secure payment link or arrange alternative payment method.</p>
+                                </div>
+                            </div>
+                            <div class="timeline-item d-flex">
+                                <div class="timeline-icon me-3">
+                                    <i class="bi bi-truck text-info"></i>
+                                </div>
+                                <div>
+                                    <strong>Shipping & Delivery</strong>
+                                    <p class="text-muted mb-0">After payment, your artwork will be carefully packaged and shipped to your address.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Information -->
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h6 class="fw-bold mb-3">
+                            <i class="bi bi-question-circle me-2"></i>Questions About Your Order?
+                        </h6>
+                        <p class="text-muted mb-3">
+                            If you have any questions about your order or need to make changes, please don't hesitate to contact us.
+                        </p>
+                        <div class="d-flex justify-content-center gap-3 flex-wrap">
+                            <a href="/contact" class="btn btn-outline-primary">
+                                <i class="bi bi-envelope me-2"></i>Contact Us
+                            </a>
+                            <a href="mailto:Artspirationbyaqsa@gmail.com" class="btn btn-outline-secondary">
+                                <i class="bi bi-envelope-at me-2"></i>Email Directly
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8 text-center">
+                <div class="d-flex justify-content-center gap-3 flex-wrap">
+                    <a href="/products/gallery" class="btn btn-primary btn-lg">
+                        <i class="bi bi-palette me-2"></i>Continue Shopping
+                    </a>
+                    <a href="/" class="btn btn-outline-primary btn-lg">
+                        <i class="bi bi-house me-2"></i>Back to Home
+                    </a>
+                    <a href="/custom-request" class="btn btn-outline-success btn-lg">
+                        <i class="bi bi-brush me-2"></i>Commission Custom Art
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thank You Message -->
+        <div class="row justify-content-center mt-5">
+            <div class="col-lg-8 text-center">
+                <div class="p-4 bg-gradient" style="background: linear-gradient(135deg, var(--primary-color), var(--secondary-color)); border-radius: 12px; color: white;">
+                    <h4 class="fw-bold mb-3">Thank You for Supporting Local Art!</h4>
+                    <p class="mb-3">
+                        Your purchase helps support an independent artist and contributes to keeping traditional Arabic calligraphy alive.
+                        We're excited to share this beautiful artwork with you!
+                    </p>
+                    <div class="d-flex justify-content-center gap-4 mt-4">
+                        <div class="text-center">
+                            <i class="bi bi-palette display-6 mb-2"></i>
+                            <div class="small">Handcrafted</div>
+                        </div>
+                        <div class="text-center">
+                            <i class="bi bi-heart display-6 mb-2"></i>
+                            <div class="small">Made with Love</div>
+                        </div>
+                        <div class="text-center">
+                            <i class="bi bi-star display-6 mb-2"></i>
+                            <div class="small">Unique Art</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Social Sharing -->
+        <div class="row justify-content-center mt-4">
+            <div class="col-lg-8 text-center">
+                <p class="text-muted mb-3">Love what you see? Share Artspiration by Aqsa with friends!</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <a href="#" class="btn btn-outline-secondary btn-sm" onclick="shareOnFacebook()">
+                        <i class="bi bi-facebook me-1"></i>Facebook
+                    </a>
+                    <a href="#" class="btn btn-outline-secondary btn-sm" onclick="shareOnTwitter()">
+                        <i class="bi bi-twitter me-1"></i>Twitter
+                    </a>
+                    <a href="#" class="btn btn-outline-secondary btn-sm" onclick="shareOnInstagram()">
+                        <i class="bi bi-instagram me-1"></i>Instagram
+                    </a>
+                    <button class="btn btn-outline-secondary btn-sm" onclick="copyLink()">
+                        <i class="bi bi-link me-1"></i>Copy Link
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .timeline-icon {
+        font-size: 1.5rem;
+        width: 2.5rem;
+        text-align: center;
+    }
+
+    .timeline-item:not(:last-child)::after {
+        content: '';
+        position: absolute;
+        left: 1.25rem;
+        top: 2.5rem;
+        width: 2px;
+        height: 2rem;
+        background: #dee2e6;
+        z-index: -1;
+    }
+
+    .timeline {
+        position: relative;
+    }
+
+    .success-icon {
+        animation: bounceIn 0.6s ease-out;
+    }
+
+    @keyframes bounceIn {
+        0% {
+            transform: scale(0.3);
+            opacity: 0;
+        }
+        50% {
+            transform: scale(1.05);
+        }
+        70% {
+            transform: scale(0.9);
+        }
+        100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+
+    .bg-gradient {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .bg-gradient::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="50" cy="50" r="1" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
+        pointer-events: none;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Auto-refresh cart count since cart should be empty now
+        setTimeout(() => {
+            if (typeof updateCartCount === 'function') {
+                updateCartCount();
+            }
+        }, 1000);
+
+        // Add print functionality
+        const printButton = document.createElement('button');
+        printButton.className = 'btn btn-outline-secondary btn-sm ms-2';
+        printButton.innerHTML = '<i class="bi bi-printer me-1"></i>Print';
+        printButton.onclick = () => window.print();
+
+        const shareContainer = document.querySelector('.d-flex.justify-content-center.gap-2');
+        if (shareContainer) {
+            shareContainer.appendChild(printButton);
+        }
+    });
+
+    function shareOnFacebook() {
+        const url = encodeURIComponent(window.location.origin);
+        const text = encodeURIComponent('Check out this amazing Arabic calligraphy art from Artspiration by Aqsa!');
+        window.open(`https://www.facebook.com/sharer/sharer.php?u=${url}&quote=${text}`, '_blank', 'width=600,height=400');
+    }
+
+    function shareOnTwitter() {
+        const url = encodeURIComponent(window.location.origin);
+        const text = encodeURIComponent('Just ordered beautiful Arabic calligraphy from Artspiration by Aqsa! Check out their amazing artwork.');
+        window.open(`https://twitter.com/intent/tweet?url=${url}&text=${text}`, '_blank', 'width=600,height=400');
+    }
+
+    function shareOnInstagram() {
+        // Instagram doesn't have a direct share URL, so we'll copy the link
+        copyLink();
+        alert('Link copied! You can paste it in your Instagram story or bio.');
+    }
+
+    function copyLink() {
+        const url = window.location.origin;
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(url).then(() => {
+                showToast('Link copied to clipboard!', 'success');
+            }).catch(() => {
+                fallbackCopyText(url);
+            });
+        } else {
+            fallbackCopyText(url);
+        }
+    }
+
+    function fallbackCopyText(text) {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        try {
+            document.execCommand('copy');
+            showToast('Link copied to clipboard!', 'success');
+        } catch (err) {
+            console.error('Failed to copy text: ', err);
+            showToast('Failed to copy link', 'error');
+        }
+        document.body.removeChild(textArea);
+    }
+
+    function showToast(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `alert alert-${type === 'success' ? 'success' : 'danger'} position-fixed`;
+        toast.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+        toast.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+
+        document.body.appendChild(toast);
+
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 3000);
+    }
+
+    // Print styles
+    const printStyles = `
+    @media print {
+        .btn, .bg-gradient, .timeline-icon i { display: none !important; }
+        .card { border: 1px solid #000 !important; }
+        .text-primary, .text-success { color: #000 !important; }
+        body { font-size: 12pt; }
+        h1, h2, h3, h4, h5, h6 { color: #000 !important; }
+    }
+`;
+
+    const styleSheet = document.createElement('style');
+    styleSheet.type = 'text/css';
+    styleSheet.innerText = printStyles;
+    document.head.appendChild(styleSheet);
+</script>
+</body>
+</html>

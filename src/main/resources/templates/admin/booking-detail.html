@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{admin/layout}">
+<head>
+    <title>Booking Details</title>
+</head>
+<body>
+<div layout:fragment="content" class="container py-4">
+    <h1 class="h3">Booking #<span th:text="${booking.id}">1</span></h1>
+
+    <dl class="row mt-3">
+        <dt class="col-sm-3">Customer</dt>
+        <dd class="col-sm-9" th:text="${booking.customerName}">John Doe</dd>
+
+        <dt class="col-sm-3">Email</dt>
+        <dd class="col-sm-9" th:text="${booking.customerEmail}">john@example.com</dd>
+
+        <dt class="col-sm-3">Phone</dt>
+        <dd class="col-sm-9" th:text="${booking.customerPhone}">555-1234</dd>
+
+        <dt class="col-sm-3">Event Type</dt>
+        <dd class="col-sm-9" th:text="${booking.eventType}">WEDDING</dd>
+
+        <dt class="col-sm-3">Event Date</dt>
+        <dd class="col-sm-9">
+            <span th:text="${#temporals.format(booking.eventDate, 'MMM dd, yyyy')}">Jan 01, 2025</span>
+        </dd>
+
+        <dt class="col-sm-3">Guests</dt>
+        <dd class="col-sm-9" th:text="${booking.guestCount}">120</dd>
+
+        <dt class="col-sm-3">Location</dt>
+        <dd class="col-sm-9" th:text="${booking.location}">Venue</dd>
+
+        <dt class="col-sm-3">Special Requests</dt>
+        <dd class="col-sm-9" th:text="${booking.specialRequests}">...</dd>
+
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">
+            <span class="badge bg-secondary" th:text="${booking.status}">PENDING</span>
+        </dd>
+    </dl>
+
+    <div class="mt-3">
+        <a href="/admin/bookings" class="btn btn-outline-secondary">Back</a>
+
+        <form th:action="@{|/admin/bookings/${booking.id}/confirm|}"
+              method="post"
+              th:attr="data-customer=${booking.customerName}"
+              onsubmit="return confirm('Confirm booking for ' + this.dataset.customer + '?');">
+            <input th:if="${_csrf != null}"
+                   type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}"/>
+            <button type="submit" class="btn btn-success">Confirm</button>
+        </form>
+
+        <form th:action="@{|/admin/bookings/${booking.id}/delete|}"
+              method="post"
+              th:attr="data-customer=${booking.customerName}"
+              onsubmit="return confirm('Delete booking for ' + this.dataset.customer + '?');">
+            <input th:if="${_csrf != null}"
+                   type="hidden"
+                   th:name="${_csrf.parameterName}"
+                   th:value="${_csrf.token}"/>
+            <button type="submit" class="btn btn-danger">Delete</button>
+        </form>
+    </div>
+</div>
+</body>
+</html>
