@@ -59,7 +59,7 @@ public class CheckoutController {
 
         // Check if all items are still available
         boolean hasUnavailableItems = cart.getItems().stream()
-                .anyMatch(item -> !item.isProductAvailable());
+                .anyMatch(item -> !item.getProductAvailable());
 
         if (hasUnavailableItems) {
             redirectAttributes.addFlashAttribute("errorMessage",

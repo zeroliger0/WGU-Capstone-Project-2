@@ -5,10 +5,12 @@
       layout:decorate="~{admin/layout}">
 <head>
     <title>Manage Products - Admin</title>
+    <meta name="_csrf" th:content="${_csrf.token}" th:if="${_csrf}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}" th:if="${_csrf}"/>
+    <!-- Add CSRF token as data attribute for JavaScript access -->
+    <meta name="csrf-token" th:content="${_csrf.token}" th:if="${_csrf}"/>
+    <meta name="csrf-param" th:content="${_csrf.parameterName}" th:if="${_csrf}"/>
 </head>
-
-<!-- Add this back with manual CSRF handling -->
-<input type="hidden" th:if="${csrfToken}" name="_csrf" th:value="${csrfToken}" style="display: none;">
 
 <body>
 <div layout:fragment="content">
@@ -278,6 +280,13 @@
             const deleteButtons = document.querySelectorAll('.delete-product-btn');
             console.log('Found', deleteButtons.length, 'delete buttons');
 
+            // Get CSRF token from meta tags
+            const csrfToken = document.querySelector('meta[name="csrf-token"]');
+            const csrfParam = document.querySelector('meta[name="csrf-param"]');
+
+            console.log('CSRF token found:', !!csrfToken);
+            console.log('CSRF param found:', !!csrfParam);
+
             // Your bulk functionality (keep as is)
             const selectAllCheckbox = document.getElementById('selectAllCheckbox');
             const bulkPanel = document.getElementById('bulkActionsPanel');
@@ -346,15 +355,17 @@
                         if (!confirm(`Delete ${ids.length} selected products? This cannot be undone.`)) return;
 
                         try {
+                            const tokenValue = csrfToken ? csrfToken.getAttribute('content') : '';
+                            const paramName = csrfParam ? csrfParam.getAttribute('content') : '_csrf';
+
                             for (const id of ids) {
-                                const csrfToken = document.querySelector('input[name="_csrf"]');
                                 await fetch(`/admin/products/${id}/delete`, {
                                     method: 'POST',
                                     headers: {
                                         'Content-Type': 'application/x-www-form-urlencoded',
                                     },
                                     body: new URLSearchParams({
-                                        '_csrf': csrfToken ? csrfToken.value : ''
+                                        [paramName]: tokenValue
                                     })
                                 });
                             }

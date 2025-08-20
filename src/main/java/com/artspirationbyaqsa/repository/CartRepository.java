@@ -1,6 +1,7 @@
 package com.artspirationbyaqsa.repository;
 
 import com.artspirationbyaqsa.model.Cart;
+import com.artspirationbyaqsa.model.CartItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -38,6 +39,12 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
      */
     @Query("SELECT c FROM Cart c WHERE c.expiresAt < :now AND c.status = :status")
     List<Cart> findExpiredCarts(@Param("now") LocalDateTime now, @Param("status") Cart.CartStatus status);
+
+    /**
+     * Find cart item by cart ID and product ID to prevent duplicates
+     */
+    @Query("SELECT ci FROM CartItem ci WHERE ci.cart.id = :cartId AND ci.product.id = :productId")
+    Optional<CartItem> findCartItemByCartIdAndProductId(@Param("cartId") Long cartId, @Param("productId") Long productId);
 
     /**
      * Update cart status for expired carts

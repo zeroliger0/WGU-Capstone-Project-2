@@ -80,7 +80,7 @@ public class CartController {
     }
 
     /**
-     * Add product to cart via AJAX
+     * Add product to cart via AJAX - Fixed to handle constraint violations gracefully
      */
     @PostMapping("/cart/add-ajax")
     @ResponseBody
@@ -102,8 +102,56 @@ public class CartController {
                     "success", false,
                     "message", e.getMessage()
             ));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            // Handle constraint violations gracefully - check if item was actually added
+            log.info("Constraint violation in AJAX request - checking if product was added by concurrent request");
+            try {
+                Cart currentCart = cartService.getCart(session);
+                int currentQuantity = currentCart.getProductQuantity(productId);
+
+                if (currentQuantity > 0) {
+                    log.info("Product {} was already added by concurrent request, returning success", productId);
+                    return ResponseEntity.ok(Map.of(
+                            "success", true,
+                            "message", "Product added to cart!",
+                            "cartItemCount", currentCart.getTotalItems(),
+                            "cartTotal", currentCart.getTotalAmount()
+                    ));
+                } else {
+                    log.warn("Constraint violation and product not in cart - genuine error");
+                    return ResponseEntity.internalServerError().body(Map.of(
+                            "success", false,
+                            "message", "There was an error adding the product to your cart."
+                    ));
+                }
+            } catch (Exception ex) {
+                log.error("Error checking cart state after constraint violation", ex);
+                return ResponseEntity.internalServerError().body(Map.of(
+                        "success", false,
+                        "message", "There was an error adding the product to your cart."
+                ));
+            }
         } catch (Exception e) {
             log.error("Error adding product {} to cart via AJAX for session {}", productId, session.getId(), e);
+
+            // Check if it's a race condition where the item was actually added
+            try {
+                Cart currentCart = cartService.getCart(session);
+                int currentQuantity = currentCart.getProductQuantity(productId);
+
+                if (currentQuantity > 0) {
+                    log.info("Error occurred but product {} is in cart, treating as success", productId);
+                    return ResponseEntity.ok(Map.of(
+                            "success", true,
+                            "message", "Product added to cart!",
+                            "cartItemCount", currentCart.getTotalItems(),
+                            "cartTotal", currentCart.getTotalAmount()
+                    ));
+                }
+            } catch (Exception ex) {
+                log.warn("Could not check cart state after error: {}", ex.getMessage());
+            }
+
             return ResponseEntity.internalServerError().body(Map.of(
                     "success", false,
                     "message", "There was an error adding the product to your cart."
