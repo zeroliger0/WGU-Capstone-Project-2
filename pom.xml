@@ -56,6 +56,12 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 
+        <!-- Spring Session for database-backed sessions -->
+        <dependency>
+            <groupId>org.springframework.session</groupId>
+            <artifactId>spring-session-jdbc</artifactId>
+        </dependency>
+
         <!-- Database - Updated for Production -->
         <!-- MySQL for Production (Railway, Render, etc.) -->
         <dependency>
