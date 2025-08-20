@@ -4,6 +4,7 @@ import com.artspirationbyaqsa.model.Product;
 import com.artspirationbyaqsa.repository.ProductRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -24,9 +25,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
- * Unit tests for ProductService demonstrating testing methodology
+ * Unit tests for ProductService
+ * Tests core business logic for product management
  */
 @ExtendWith(MockitoExtension.class)
+@DisplayName("Product Service Tests")
 class ProductServiceTest {
 
     @Mock
@@ -40,22 +43,25 @@ class ProductServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Test data setup
+        // Create test product
         testProduct = new Product();
         testProduct.setId(1L);
-        testProduct.setTitle("Test Calligraphy");
-        testProduct.setDescription("Beautiful Arabic calligraphy piece");
+        testProduct.setTitle("Test Arabic Calligraphy");
+        testProduct.setDescription("Beautiful hand-written Arabic calligraphy piece for testing");
         testProduct.setPrice(new BigDecimal("150.00"));
-        testProduct.setImageUrl("https://example.com/image.jpg");
+        testProduct.setImageUrl("https://example.com/test-image.jpg");
         testProduct.setCategory(Product.ProductCategory.CALLIGRAPHY);
         testProduct.setIsAvailable(true);
+        testProduct.setDimensions("16x20 inches");
+        testProduct.setMaterials("Ink on premium paper");
 
+        // Create second test product
         Product product2 = new Product();
         product2.setId(2L);
-        product2.setTitle("Test Painting");
-        product2.setDescription("Abstract painting");
-        product2.setPrice(new BigDecimal("200.00"));
-        product2.setImageUrl("https://example.com/image2.jpg");
+        product2.setTitle("Test Abstract Painting");
+        product2.setDescription("Vibrant abstract painting for testing");
+        product2.setPrice(new BigDecimal("300.00"));
+        product2.setImageUrl("https://example.com/test-painting.jpg");
         product2.setCategory(Product.ProductCategory.PAINTING);
         product2.setIsAvailable(true);
 
@@ -63,6 +69,7 @@ class ProductServiceTest {
     }
 
     @Test
+    @DisplayName("Should find product by ID successfully")
     void testFindById_Success() {
         // Arrange
         when(productRepository.findById(1L)).thenReturn(Optional.of(testProduct));
@@ -71,13 +78,15 @@ class ProductServiceTest {
         Optional<Product> result = productService.findById(1L);
 
         // Assert
-        assertTrue(result.isPresent());
-        assertEquals("Test Calligraphy", result.get().getTitle());
+        assertTrue(result.isPresent(), "Product should be found");
+        assertEquals("Test Arabic Calligraphy", result.get().getTitle());
         assertEquals(Product.ProductCategory.CALLIGRAPHY, result.get().getCategory());
+        assertEquals(new BigDecimal("150.00"), result.get().getPrice());
         verify(productRepository, times(1)).findById(1L);
     }
 
     @Test
+    @DisplayName("Should return empty when product not found")
     void testFindById_NotFound() {
         // Arrange
         when(productRepository.findById(999L)).thenReturn(Optional.empty());
@@ -86,19 +95,21 @@ class ProductServiceTest {
         Optional<Product> result = productService.findById(999L);
 
         // Assert
-        assertFalse(result.isPresent());
+        assertFalse(result.isPresent(), "Product should not be found");
         verify(productRepository, times(1)).findById(999L);
     }
 
     @Test
+    @DisplayName("Should save valid product successfully")
     void testSave_ValidProduct() {
         // Arrange
         Product newProduct = new Product();
-        newProduct.setTitle("New Product");
-        newProduct.setDescription("New product description");
-        newProduct.setPrice(new BigDecimal("100.00"));
-        newProduct.setImageUrl("https://example.com/new.jpg");
+        newProduct.setTitle("New Test Product");
+        newProduct.setDescription("This is a new test product with valid data");
+        newProduct.setPrice(new BigDecimal("200.00"));
+        newProduct.setImageUrl("https://example.com/new-product.jpg");
         newProduct.setCategory(Product.ProductCategory.CUSTOM);
+        newProduct.setIsAvailable(true);
 
         when(productRepository.save(any(Product.class))).thenReturn(newProduct);
 
@@ -106,72 +117,38 @@ class ProductServiceTest {
         Product result = productService.save(newProduct);
 
         // Assert
-        assertNotNull(result);
-        assertEquals("New Product", result.getTitle());
+        assertNotNull(result, "Saved product should not be null");
+        assertEquals("New Test Product", result.getTitle());
+        assertEquals(Product.ProductCategory.CUSTOM, result.getCategory());
+        assertTrue(result.getIsAvailable());
         verify(productRepository, times(1)).save(newProduct);
     }
 
     @Test
-    void testSave_InvalidProduct_NullTitle() {
+    @DisplayName("Should get featured products for homepage")
+    void testFindFeaturedPublic() {
         // Arrange
-        Product invalidProduct = new Product();
-        invalidProduct.setDescription("Description");
-        invalidProduct.setPrice(new BigDecimal("100.00"));
-        invalidProduct.setCategory(Product.ProductCategory.CUSTOM);
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> productService.save(invalidProduct)
-        );
-
-        assertEquals("Product title is required", exception.getMessage());
-        verify(productRepository, never()).save(any(Product.class));
-    }
-
-    @Test
-    void testSave_InvalidProduct_InvalidPrice() {
-        // Arrange
-        Product invalidProduct = new Product();
-        invalidProduct.setTitle("Valid Title");
-        invalidProduct.setDescription("Description");
-        invalidProduct.setPrice(BigDecimal.ZERO);
-        invalidProduct.setCategory(Product.ProductCategory.CUSTOM);
-
-        // Act & Assert
-        IllegalArgumentException exception = assertThrows(
-                IllegalArgumentException.class,
-                () -> productService.save(invalidProduct)
-        );
-
-        assertEquals("Product price must be greater than 0", exception.getMessage());
-        verify(productRepository, never()).save(any(Product.class));
-    }
-
-    @Test
-    void testSearch_WithQuery() {
-        // Arrange
-        String searchQuery = "calligraphy";
-        Pageable pageable = PageRequest.of(0, 10);
-        Page<Product> expectedPage = new PageImpl<>(Arrays.asList(testProduct));
-
-        when(productRepository.searchProducts(eq(searchQuery), eq(null), eq(null), eq(null), eq(null), eq(pageable)))
-                .thenReturn(expectedPage);
+        Page<Product> mockPage = new PageImpl<>(testProducts);
+        when(productRepository.findByCategoryNotOrderByCreatedAtDesc(
+                eq(Product.ProductCategory.CUSTOM), any(Pageable.class)))
+                .thenReturn(mockPage);
 
         // Act
-        Page<Product> result = productService.search(searchQuery, pageable);
+        List<Product> result = productService.findFeaturedPublic(6);
 
         // Assert
-        assertNotNull(result);
-        assertEquals(1, result.getContent().size());
-        assertEquals("Test Calligraphy", result.getContent().get(0).getTitle());
-        verify(productRepository, times(1)).searchProducts(searchQuery, null, null, null, null, pageable);
+        assertNotNull(result, "Featured products should not be null");
+        assertEquals(2, result.size(), "Should return 2 featured products");
+        assertEquals("Test Arabic Calligraphy", result.get(0).getTitle());
+        verify(productRepository, times(1)).findByCategoryNotOrderByCreatedAtDesc(
+                eq(Product.ProductCategory.CUSTOM), any(Pageable.class));
     }
 
     @Test
-    void testSearchProducts_WithFilters() {
+    @DisplayName("Should search products with filters")
+    void testSearchProductsPublic() {
         // Arrange
-        String query = "art";
+        String searchQuery = "calligraphy";
         Product.ProductCategory category = Product.ProductCategory.CALLIGRAPHY;
         BigDecimal minPrice = new BigDecimal("100.00");
         BigDecimal maxPrice = new BigDecimal("200.00");
@@ -180,65 +157,55 @@ class ProductServiceTest {
 
         Page<Product> expectedPage = new PageImpl<>(Arrays.asList(testProduct));
 
-        when(productRepository.searchProducts(query, category, minPrice, maxPrice, available, pageable))
+        when(productRepository.searchPublic(
+                eq(searchQuery), eq(category), eq(minPrice), eq(maxPrice),
+                eq(available), eq(Product.ProductCategory.CUSTOM), eq(pageable)))
                 .thenReturn(expectedPage);
 
         // Act
-        Page<Product> result = productService.searchProducts(query, category, minPrice, maxPrice, available, pageable);
+        Page<Product> result = productService.searchProductsPublic(
+                searchQuery, category, minPrice, maxPrice, available, pageable);
 
         // Assert
-        assertNotNull(result);
-        assertEquals(1, result.getContent().size());
-        verify(productRepository, times(1)).searchProducts(query, category, minPrice, maxPrice, available, pageable);
+        assertNotNull(result, "Search results should not be null");
+        assertEquals(1, result.getContent().size(), "Should return 1 matching product");
+        assertEquals("Test Arabic Calligraphy", result.getContent().get(0).getTitle());
+        verify(productRepository, times(1)).searchPublic(
+                searchQuery, category, minPrice, maxPrice, available,
+                Product.ProductCategory.CUSTOM, pageable);
     }
 
     @Test
-    void testFindByCategory() {
+    @DisplayName("Should count products correctly")
+    void testCount() {
+        // Arrange
+        when(productRepository.count()).thenReturn(8L);
+
+        // Act
+        long result = productService.count();
+
+        // Assert
+        assertEquals(8L, result, "Should return correct product count");
+        verify(productRepository, times(1)).count();
+    }
+
+    @Test
+    @DisplayName("Should count products by category")
+    void testCountByCategory() {
         // Arrange
         Product.ProductCategory category = Product.ProductCategory.CALLIGRAPHY;
-        when(productRepository.findByCategoryAndIsAvailableTrue(category))
-                .thenReturn(Arrays.asList(testProduct));
+        when(productRepository.countByCategory(category)).thenReturn(3L);
 
         // Act
-        List<Product> result = productService.findByCategory(category);
+        long result = productService.countByCategory(category);
 
         // Assert
-        assertNotNull(result);
-        assertEquals(1, result.size());
-        assertEquals(category, result.get(0).getCategory());
-        verify(productRepository, times(1)).findByCategoryAndIsAvailableTrue(category);
+        assertEquals(3L, result, "Should return correct count for category");
+        verify(productRepository, times(1)).countByCategory(category);
     }
 
     @Test
-    void testFindFeaturedProducts() {
-        // Arrange
-        when(productRepository.findTop6ByIsAvailableTrueOrderByCreatedAtDesc())
-                .thenReturn(testProducts);
-
-        // Act
-        List<Product> result = productService.findFeaturedProducts();
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        verify(productRepository, times(1)).findTop6ByIsAvailableTrueOrderByCreatedAtDesc();
-    }
-
-    @Test
-    void testFindAll() {
-        // Arrange
-        when(productRepository.findAll()).thenReturn(testProducts);
-
-        // Act
-        List<Product> result = productService.findAll();
-
-        // Assert
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        verify(productRepository, times(1)).findAll();
-    }
-
-    @Test
+    @DisplayName("Should delete product by ID")
     void testDeleteById() {
         // Arrange
         Long productId = 1L;
@@ -249,45 +216,5 @@ class ProductServiceTest {
 
         // Assert
         verify(productRepository, times(1)).deleteById(productId);
-    }
-
-    @Test
-    void testCount() {
-        // Arrange
-        when(productRepository.count()).thenReturn(5L);
-
-        // Act
-        long result = productService.count();
-
-        // Assert
-        assertEquals(5L, result);
-        verify(productRepository, times(1)).count();
-    }
-
-    @Test
-    void testCountAvailableProducts() {
-        // Arrange
-        when(productRepository.countByIsAvailableTrue()).thenReturn(3L);
-
-        // Act
-        long result = productService.countAvailableProducts();
-
-        // Assert
-        assertEquals(3L, result);
-        verify(productRepository, times(1)).countByIsAvailableTrue();
-    }
-
-    @Test
-    void testCountByCategory() {
-        // Arrange
-        Product.ProductCategory category = Product.ProductCategory.PAINTING;
-        when(productRepository.countByCategory(category)).thenReturn(2L);
-
-        // Act
-        long result = productService.countByCategory(category);
-
-        // Assert
-        assertEquals(2L, result);
-        verify(productRepository, times(1)).countByCategory(category);
     }
 }

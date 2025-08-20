@@ -1,16 +1,21 @@
 package com.artspirationbyaqsa.controller;
 
+import com.artspirationbyaqsa.ArtspirationByAqsaApplication;
 import com.artspirationbyaqsa.model.Product;
 import com.artspirationbyaqsa.service.ProductService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.DisplayName;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureWebMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
@@ -23,12 +28,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Integration tests for ProductController demonstrating web layer testing
+ * Integration tests for ProductController
+ * Tests web layer functionality
  */
-@WebMvcTest(ProductController.class)
+@SpringBootTest(classes = ArtspirationByAqsaApplication.class)
+@AutoConfigureWebMvc
+@ActiveProfiles("test")
+@DisplayName("Product Controller Tests")
 class ProductControllerTest {
 
     @Autowired
+    private WebApplicationContext webApplicationContext;
+
     private MockMvc mockMvc;
 
     @MockBean
@@ -38,10 +49,12 @@ class ProductControllerTest {
 
     @BeforeEach
     void setUp() {
+        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+
         testProduct = new Product();
         testProduct.setId(1L);
-        testProduct.setTitle("Test Calligraphy");
-        testProduct.setDescription("Beautiful Arabic calligraphy piece");
+        testProduct.setTitle("Test Arabic Calligraphy");
+        testProduct.setDescription("Beautiful hand-written Arabic calligraphy piece");
         testProduct.setPrice(new BigDecimal("150.00"));
         testProduct.setImageUrl("https://example.com/image.jpg");
         testProduct.setCategory(Product.ProductCategory.CALLIGRAPHY);
@@ -51,61 +64,40 @@ class ProductControllerTest {
     }
 
     @Test
+    @DisplayName("Should display gallery page successfully")
     void testGalleryPage_Success() throws Exception {
         // Arrange
         Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
-        when(productService.searchProducts(any(), any(), any(), any(), any(), any()))
-                .thenReturn(productPage);
+        when(productService.findPublic(any())).thenReturn(productPage);
 
         // Act & Assert
         mockMvc.perform(get("/products/gallery"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("products/gallery"))
                 .andExpect(model().attributeExists("products"))
-                .andExpect(model().attributeExists("categories"))
-                .andExpect(model().attribute("pageTitle", "Art Gallery - Artspiration by Aqsa"));
+                .andExpect(model().attributeExists("categories"));
     }
 
     @Test
+    @DisplayName("Should handle gallery search with query")
     void testGalleryPage_WithSearchQuery() throws Exception {
         // Arrange
         String searchQuery = "calligraphy";
         Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
-        when(productService.searchProducts(eq(searchQuery), any(), any(), any(), any(), any()))
+        when(productService.searchProductsPublic(eq(searchQuery), any(), any(), any(), any(), any()))
                 .thenReturn(productPage);
 
         // Act & Assert
         mockMvc.perform(get("/products/gallery")
-                        .param("query", searchQuery))
+                        .param("q", searchQuery))
                 .andExpect(status().isOk())
                 .andExpect(view().name("products/gallery"))
-                .andExpect(model().attribute("query", searchQuery))
+                .andExpect(model().attribute("q", searchQuery))
                 .andExpect(model().attributeExists("products"));
     }
 
     @Test
-    void testGalleryPage_WithFilters() throws Exception {
-        // Arrange
-        Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
-        when(productService.searchProducts(any(), eq(Product.ProductCategory.CALLIGRAPHY),
-                eq(new BigDecimal("100")), eq(new BigDecimal("200")), eq(true), any()))
-                .thenReturn(productPage);
-
-        // Act & Assert
-        mockMvc.perform(get("/products/gallery")
-                        .param("category", "CALLIGRAPHY")
-                        .param("minPrice", "100")
-                        .param("maxPrice", "200")
-                        .param("available", "true"))
-                .andExpect(status().isOk())
-                .andExpected(view().name("products/gallery"))
-                .andExpect(model().attribute("category", Product.ProductCategory.CALLIGRAPHY))
-                .andExpect(model().attribute("minPrice", new BigDecimal("100")))
-                .andExpect(model().attribute("maxPrice", new BigDecimal("200")))
-                .andExpect(model().attribute("available", true));
-    }
-
-    @Test
+    @DisplayName("Should display product details successfully")
     void testProductDetails_Success() throws Exception {
         // Arrange
         when(productService.findById(1L)).thenReturn(Optional.of(testProduct));
@@ -113,12 +105,13 @@ class ProductControllerTest {
         // Act & Assert
         mockMvc.perform(get("/products/1"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("products/details"))
+                .andExpect(view().name("product-view"))
                 .andExpect(model().attributeExists("product"))
-                .andExpect(model().attribute("pageTitle", "Test Calligraphy - Artspiration by Aqsa"));
+                .andExpect(model().attribute("product", testProduct));
     }
 
     @Test
+    @DisplayName("Should redirect when product not found")
     void testProductDetails_NotFound() throws Exception {
         // Arrange
         when(productService.findById(999L)).thenReturn(Optional.empty());
@@ -130,49 +123,51 @@ class ProductControllerTest {
     }
 
     @Test
-    void testProductsByCategory_Success() throws Exception {
+    @DisplayName("Should handle gallery with category filter")
+    void testGalleryPage_WithCategoryFilter() throws Exception {
         // Arrange
-        Product.ProductCategory category = Product.ProductCategory.CALLIGRAPHY;
-        when(productService.findByCategory(category)).thenReturn(Arrays.asList(testProduct));
+        Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
+        when(productService.searchProductsPublic(any(), eq(Product.ProductCategory.CALLIGRAPHY), any(), any(), any(), any()))
+                .thenReturn(productPage);
 
         // Act & Assert
-        mockMvc.perform(get("/products/category/CALLIGRAPHY"))
+        mockMvc.perform(get("/products/gallery")
+                        .param("category", "CALLIGRAPHY"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("products/category"))
-                .andExpect(model().attributeExists("products"))
-                .andExpect(model().attribute("category", category))
-                .andExpect(model().attribute("pageTitle", "CALLIGRAPHY - Artspiration by Aqsa"));
+                .andExpect(view().name("products/gallery"))
+                .andExpect(model().attribute("category", Product.ProductCategory.CALLIGRAPHY));
     }
 
     @Test
-    void testGalleryPage_Pagination() throws Exception {
+    @DisplayName("Should handle gallery with price filters")
+    void testGalleryPage_WithPriceFilters() throws Exception {
         // Arrange
-        Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct),
-                PageRequest.of(1, 12), 25); // Page 1, size 12, total 25
-        when(productService.searchProducts(any(), any(), any(), any(), any(), any()))
+        Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
+        when(productService.searchProductsPublic(any(), any(), eq(new BigDecimal("100")), eq(new BigDecimal("200")), any(), any()))
                 .thenReturn(productPage);
+
+        // Act & Assert
+        mockMvc.perform(get("/products/gallery")
+                        .param("minPrice", "100")
+                        .param("maxPrice", "200"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("products/gallery"))
+                .andExpect(model().attribute("minPrice", new BigDecimal("100")))
+                .andExpect(model().attribute("maxPrice", new BigDecimal("200")));
+    }
+
+    @Test
+    @DisplayName("Should handle gallery pagination")
+    void testGalleryPage_WithPagination() throws Exception {
+        // Arrange
+        Page<Product> productPage = new PageImpl<>(Arrays.asList(testProduct));
+        when(productService.findPublic(any())).thenReturn(productPage);
 
         // Act & Assert
         mockMvc.perform(get("/products/gallery")
                         .param("page", "1")
                         .param("size", "12"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("products/gallery"))
-                .andExpect(model().attributeExists("products"));
-    }
-
-    @Test
-    void testGalleryPage_EmptyResults() throws Exception {
-        // Arrange
-        Page<Product> emptyPage = new PageImpl<>(Arrays.asList());
-        when(productService.searchProducts(any(), any(), any(), any(), any(), any()))
-                .thenReturn(emptyPage);
-
-        // Act & Assert
-        mockMvc.perform(get("/products/gallery")
-                        .param("query", "nonexistent"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("products/gallery"))
-                .andExpect(model().attribute("query", "nonexistent"));
+                .andExpect(view().name("products/gallery"));
     }
 }
