@@ -74,6 +74,13 @@ public class ProductService {
         return productRepository.searchProducts(query, null, null, null, null, pageable);
     }
 
+    /** Admin: search with all filters */
+    public Page<Product> searchProducts(String query, ProductCategory category,
+                                        BigDecimal minPrice, BigDecimal maxPrice,
+                                        Boolean available, Pageable pageable) {
+        return productRepository.searchProducts(query, category, minPrice, maxPrice, available, pageable);
+    }
+
     public Page<Product> findAll(Pageable pageable) {
         return productRepository.findAll(pageable);
     }

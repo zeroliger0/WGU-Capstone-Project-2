@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.stereotype.Controller;
@@ -31,14 +32,48 @@ public class AdminProductController {
 
     private final ProductService productService;
 
-    /** LIST with CSRF token support */
+    /** LIST with search and filtering support */
     @GetMapping
-    public String list(@RequestParam(defaultValue = "0") int page,
+    public String list(@RequestParam(defaultValue = "") String query,
+                       @RequestParam(required = false) String category,
+                       @RequestParam(required = false) String available,
+                       @RequestParam(defaultValue = "0") int page,
                        @RequestParam(defaultValue = "10") int size,
                        Model model,
                        HttpServletRequest request) {
-        Page<Product> products = productService.findPage(PageRequest.of(page, size, Sort.by("createdAt").descending()));
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
+
+        // Convert string parameters to proper types
+        Product.ProductCategory categoryEnum = null;
+        if (category != null && !category.isEmpty()) {
+            try {
+                categoryEnum = Product.ProductCategory.valueOf(category);
+            } catch (IllegalArgumentException e) {
+                // Invalid category, ignore
+            }
+        }
+
+        Boolean availableBoolean = null;
+        if (available != null && !available.isEmpty()) {
+            availableBoolean = Boolean.valueOf(available);
+        }
+
+        // Use admin search (no category exclusions)
+        Page<Product> products;
+        if (query.isEmpty() && categoryEnum == null && availableBoolean == null) {
+            // No filters - show all products
+            products = productService.findPage(pageable);
+        } else {
+            // Apply filters using the search method
+            products = productService.searchProducts(query, categoryEnum, null, null, availableBoolean, pageable);
+        }
+
         model.addAttribute("products", products);
+
+        // Add filter values back to model for form
+        model.addAttribute("category", category);
+        model.addAttribute("available", available);
+        model.addAttribute("categories", Product.ProductCategory.values());
 
         // Manually add CSRF token
         CsrfToken csrfToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
@@ -46,7 +81,6 @@ public class AdminProductController {
             model.addAttribute("csrfToken", csrfToken.getToken());
             model.addAttribute("csrfParameterName", csrfToken.getParameterName());
         }
-
         return "admin/products";
     }
 
