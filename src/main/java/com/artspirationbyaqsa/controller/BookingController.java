@@ -27,7 +27,8 @@ public class BookingController {
     @GetMapping("/events")
     public String eventsPage(Model model) {
         model.addAttribute("bookingRequest", new BookingRequest());
-        model.addAttribute("eventTypes", BookingRequest.EventType.values());
+        model.addAttribute("serviceTypes", BookingRequest.ServiceType.values());
+        model.addAttribute("occasions", BookingRequest.Occasion.values());
         model.addAttribute("pageTitle", "Book Your Event - Artspiration by Aqsa");
         return "bookings/events";
     }
@@ -39,7 +40,8 @@ public class BookingController {
                                 RedirectAttributes redirectAttributes) {
 
         if (bindingResult.hasErrors()) {
-            model.addAttribute("eventTypes", BookingRequest.EventType.values());
+            model.addAttribute("serviceTypes", BookingRequest.ServiceType.values());
+            model.addAttribute("occasions", BookingRequest.Occasion.values());
             model.addAttribute("pageTitle", "Book Your Event - Artspiration by Aqsa");
             return "bookings/events";
         }
@@ -57,7 +59,8 @@ public class BookingController {
             return "redirect:/bookings/confirmation";
         } catch (Exception e) {
             model.addAttribute("errorMessage", "There was an error submitting your booking. Please try again.");
-            model.addAttribute("eventTypes", BookingRequest.EventType.values());
+            model.addAttribute("serviceTypes", BookingRequest.ServiceType.values());
+            model.addAttribute("occasions", BookingRequest.Occasion.values());
             model.addAttribute("pageTitle", "Book Your Event - Artspiration by Aqsa");
             return "bookings/events";
         }
