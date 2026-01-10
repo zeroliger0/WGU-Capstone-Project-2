@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { BookingService } from '../../services/booking.service';
-import { BookingRequest, EventType } from '../../models/booking.model';
+import { BookingRequest, ServiceType, Occasion } from '../../models/booking.model';
 
 @Component({
     selector: 'app-events',
@@ -130,27 +130,28 @@ import { BookingRequest, EventType } from '../../models/booking.model';
                   <!-- Event Details -->
                   <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                      <label for="eventType" class="form-label">Event Type *</label>
-                      <select class="form-select" id="eventType" [(ngModel)]="booking.eventType" name="eventType" required>
-                        <option value="">Select event type</option>
-                        <option [value]="type" *ngFor="let type of eventTypes">{{ type | titlecase }}</option>
+                      <label for="serviceType" class="form-label">Service Type *</label>
+                      <select class="form-select" id="serviceType" [(ngModel)]="booking.serviceType" name="serviceType" required
+                              (change)="updatePriceEstimate()">
+                        <option value="">Select service type</option>
+                        <option [value]="type" *ngFor="let type of serviceTypes">{{ type | titlecase }}</option>
                       </select>
                     </div>
                     <div class="col-md-6">
-                      <label for="eventDate" class="form-label">Event Date *</label>
-                      <input type="date" class="form-control" id="eventDate" 
-                             [(ngModel)]="booking.eventDate" name="eventDate" required
-                             [min]="minDate">
+                      <label for="occasion" class="form-label">Occasion *</label>
+                      <select class="form-select" id="occasion" [(ngModel)]="booking.occasion" name="occasion" required>
+                        <option value="">Select occasion</option>
+                        <option [value]="type" *ngFor="let type of occasions">{{ type | titlecase }}</option>
+                      </select>
                     </div>
                   </div>
 
                   <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                      <label for="guestCount" class="form-label">Number of Guests *</label>
-                      <input type="number" class="form-control" id="guestCount" 
-                             [(ngModel)]="booking.guestCount" name="guestCount" required
-                             min="1" placeholder="Enter number of guests"
-                             (input)="updatePriceEstimate()">
+                      <label for="eventDate" class="form-label">Event Date *</label>
+                      <input type="date" class="form-control" id="eventDate" 
+                             [(ngModel)]="booking.eventDate" name="eventDate" required
+                             [min]="minDate">
                     </div>
                     <div class="col-md-6">
                       <label for="location" class="form-label">Event Location *</label>
@@ -158,6 +159,14 @@ import { BookingRequest, EventType } from '../../models/booking.model';
                              [(ngModel)]="booking.location" name="location" required
                              placeholder="Enter event location">
                     </div>
+                  </div>
+
+                  <div class="mb-4">
+                    <label for="guestCount" class="form-label">Number of Guests *</label>
+                    <input type="number" class="form-control" id="guestCount" 
+                           [(ngModel)]="booking.guestCount" name="guestCount" required
+                           min="1" placeholder="Enter number of guests"
+                           (input)="updatePriceEstimate()">
                   </div>
 
                   <!-- Special Requests -->
@@ -168,29 +177,43 @@ import { BookingRequest, EventType } from '../../models/booking.model';
                               placeholder="Any special requests, themes, or additional information..."></textarea>
                   </div>
 
-                  <!-- Pricing Estimate -->
-                  <div class="card bg-primary bg-opacity-10 border-primary mb-4" *ngIf="estimatedPrice > 0">
+                  <!-- Painting Pricing -->
+                  <div class="card bg-primary bg-opacity-10 border-primary mb-4" *ngIf="booking.serviceType === 'PAINTING' && estimatedPrice > 0" data-testid="painting-pricing">
                     <div class="card-body">
-                      <h5 class="card-title">Estimated Pricing</h5>
-                      <div class="row">
-                        <div class="col-6">
-                          <div class="d-flex justify-content-between">
-                            <span>Base Event Fee:</span>
-                            <span>\$200.00</span>
-                          </div>
-                          <div class="d-flex justify-content-between">
-                            <span>Per Guest ({{ booking.guestCount || 0 }} guests):</span>
-                            <span>\${{ ((booking.guestCount || 0) * 15) | number:'1.2-2' }}</span>
-                          </div>
-                        </div>
-                        <div class="col-6">
-                          <div class="d-flex justify-content-between fw-bold border-top pt-2">
-                            <span>Estimated Total:</span>
-                            <span class="text-primary">\${{ estimatedPrice | number:'1.2-2' }}</span>
-                          </div>
-                        </div>
+                      <h5 class="card-title text-center mb-3">Transparent Pricing</h5>
+                      <div class="text-center mb-3">
+                        <div class="display-6 fw-bold text-primary">\$200</div>
+                        <div class="text-muted">Base Event Fee</div>
                       </div>
-                      <small class="text-muted">* Final pricing may vary based on specific requirements</small>
+                      <div class="text-center mb-3">
+                        <div class="h5">+ \$15</div>
+                        <div class="text-muted">Per Guest</div>
+                      </div>
+                      <hr>
+                      <div class="text-center mb-3">
+                        <div class="h6">Estimated Total: <span class="text-primary fw-bold">\${{ estimatedPrice | number:'1.2-2' }}</span></div>
+                        <small class="text-muted">({{ booking.guestCount || 0 }} guests)</small>
+                      </div>
+                      <div class="text-muted small">
+                        Includes all supplies, setup, instruction, and cleanup
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Calligraphy Pricing -->
+                  <div class="card bg-primary bg-opacity-10 border-primary mb-4" *ngIf="booking.serviceType === 'CALLIGRAPHY' && estimatedPrice > 0" data-testid="calligraphy-pricing">
+                    <div class="card-body">
+                      <h5 class="card-title text-center mb-3">Transparent Pricing</h5>
+                      <div class="text-center mb-3">
+                        <div class="display-6 fw-bold text-primary">\$500</div>
+                        <div class="text-muted">Base Event Fee</div>
+                      </div>
+                      <div class="text-center mb-3">
+                        <div class="h6 text-muted">Duration: 2 hours</div>
+                      </div>
+                      <div class="text-muted small">
+                        Includes all supplies, setup, instruction, and cleanup
+                      </div>
                     </div>
                   </div>
 
@@ -228,14 +251,16 @@ export class EventsComponent implements OnInit {
         customerName: '',
         customerEmail: '',
         customerPhone: '',
-        eventType: EventType.BIRTHDAY,
+        serviceType: ServiceType.PAINTING,
+        occasion: Occasion.BIRTHDAY,
         eventDate: new Date(),
         guestCount: 1,
         location: '',
         specialRequests: ''
     };
 
-    eventTypes = Object.values(EventType);
+    serviceTypes = Object.values(ServiceType);
+    occasions = Object.values(Occasion);
     estimatedPrice = 0;
     minDate = '';
     submitting = false;
@@ -249,8 +274,8 @@ export class EventsComponent implements OnInit {
     }
 
     updatePriceEstimate(): void {
-        if (this.booking.guestCount && this.booking.guestCount > 0) {
-            this.estimatedPrice = this.bookingService.calculateEstimatedPrice(this.booking.guestCount);
+        if (this.booking.serviceType && this.booking.guestCount && this.booking.guestCount > 0) {
+            this.estimatedPrice = this.bookingService.calculateEstimatedPrice(this.booking.serviceType, this.booking.guestCount);
         } else {
             this.estimatedPrice = 0;
         }

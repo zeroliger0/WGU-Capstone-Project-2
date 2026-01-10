@@ -3,7 +3,8 @@ export interface BookingRequest {
     customerName: string;
     customerEmail: string;
     customerPhone: string;
-    eventType: EventType;
+    serviceType: ServiceType;
+    occasion: Occasion;
     eventDate: Date;
     guestCount: number;
     location: string;
@@ -14,7 +15,12 @@ export interface BookingRequest {
     updatedAt?: Date;
 }
 
-export enum EventType {
+export enum ServiceType {
+    PAINTING = 'PAINTING',
+    CALLIGRAPHY = 'CALLIGRAPHY'
+}
+
+export enum Occasion {
     BIRTHDAY = 'BIRTHDAY',
     WEDDING = 'WEDDING',
     CORPORATE = 'CORPORATE',
