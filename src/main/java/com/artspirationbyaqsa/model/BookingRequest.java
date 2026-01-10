@@ -27,10 +27,15 @@ public class BookingRequest extends BaseEntity {
     @Column(name = "customer_phone", nullable = false)
     private String customerPhone;
 
-    @NotNull(message = "Event type is required")
+    @NotNull(message = "Service type is required")
     @Enumerated(EnumType.STRING)
-    @Column(name = "event_type", nullable = false)
-    private EventType eventType;
+    @Column(name = "service_type", nullable = false)
+    private ServiceType serviceType;
+
+    @NotNull(message = "Occasion is required")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "occasion", nullable = false)
+    private Occasion occasion;
 
     @NotNull(message = "Event date is required")
     @Future(message = "Event date must be in the future")
@@ -63,11 +68,12 @@ public class BookingRequest extends BaseEntity {
     public BookingRequest() {}
 
     public BookingRequest(String customerName, String customerEmail, String customerPhone,
-                          EventType eventType, LocalDate eventDate, Integer guestCount, String location) {
+                          ServiceType serviceType, Occasion occasion, LocalDate eventDate, Integer guestCount, String location) {
         this.customerName = customerName;
         this.customerEmail = customerEmail;
         this.customerPhone = customerPhone;
-        this.eventType = eventType;
+        this.serviceType = serviceType;
+        this.occasion = occasion;
         this.eventDate = eventDate;
         this.guestCount = guestCount;
         this.location = location;
@@ -76,9 +82,14 @@ public class BookingRequest extends BaseEntity {
 
     // Business logic method
     public BigDecimal calculateEstimatedPrice() {
-        BigDecimal basePrice = new BigDecimal("200.00");
-        BigDecimal pricePerGuest = new BigDecimal("15.00");
-        return basePrice.add(pricePerGuest.multiply(new BigDecimal(guestCount)));
+        if (serviceType == ServiceType.PAINTING) {
+            BigDecimal basePrice = new BigDecimal("200.00");
+            BigDecimal pricePerGuest = new BigDecimal("15.00");
+            return basePrice.add(pricePerGuest.multiply(new BigDecimal(guestCount)));
+        } else if (serviceType == ServiceType.CALLIGRAPHY) {
+            return new BigDecimal("500.00");
+        }
+        return BigDecimal.ZERO;
     }
 
     // Getters and Setters (Encapsulation)
@@ -106,12 +117,20 @@ public class BookingRequest extends BaseEntity {
         this.customerPhone = customerPhone;
     }
 
-    public EventType getEventType() {
-        return eventType;
+    public ServiceType getServiceType() {
+        return serviceType;
     }
 
-    public void setEventType(EventType eventType) {
-        this.eventType = eventType;
+    public void setServiceType(ServiceType serviceType) {
+        this.serviceType = serviceType;
+    }
+
+    public Occasion getOccasion() {
+        return occasion;
+    }
+
+    public void setOccasion(Occasion occasion) {
+        this.occasion = occasion;
     }
 
     public LocalDate getEventDate() {
@@ -162,7 +181,11 @@ public class BookingRequest extends BaseEntity {
         this.estimatedPrice = estimatedPrice;
     }
 
-    public enum EventType {
+    public enum ServiceType {
+        PAINTING, CALLIGRAPHY
+    }
+
+    public enum Occasion {
         BIRTHDAY, WEDDING, CORPORATE, PRIVATE, OTHER
     }
 

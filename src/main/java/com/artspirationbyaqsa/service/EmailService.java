@@ -34,13 +34,14 @@ public class EmailService {
      */
     public void sendBookingConfirmationEmail(BookingRequest booking) {
         try {
-            String subject = "Booking Confirmation - " + booking.getEventType() + " Event";
+            String subject = "Booking Confirmation - " + booking.getServiceType() + " for " + booking.getOccasion() + " Event";
             String content = String.format("""
                 Dear %s,
                 
                 Your booking has been confirmed! Here are the details:
                 
-                Event Type: %s
+                Service Type: %s
+                Occasion: %s
                 Date: %s
                 Guests: %d
                 Location: %s
@@ -53,7 +54,8 @@ public class EmailService {
                 Artspiration by Aqsa
                 """,
                     booking.getCustomerName(),
-                    booking.getEventType(),
+                    booking.getServiceType(),
+                    booking.getOccasion(),
                     booking.getEventDate(),
                     booking.getGuestCount(),
                     booking.getLocation(),
