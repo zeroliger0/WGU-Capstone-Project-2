@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Something went wrong</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1"/>
+    <style>
+        body{font-family:system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, "Helvetica Neue", Arial, sans-serif; margin:2rem;}
+        details{margin-top:1rem}
+        pre{white-space:pre-wrap}
+        a{color:#0d6efd;text-decoration:none}
+    </style>
+</head>
+<body>
+<h1>Unexpected error</h1>
+<p>Sorry, something went wrong on our end.</p>
+
+<div th:if="${trace}">
+    <details>
+        <summary>Show technical details</summary>
+        <pre th:text="${trace}"></pre>
+    </details>
+</div>
+
+<p><a th:href="@{/}">← Back to home</a></p>
+</body>
+</html>

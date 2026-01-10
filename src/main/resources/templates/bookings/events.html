@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title>Book Your Event - Artspiration by Aqsa</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <!-- Hero Section -->
+    <section class="hero-section">
+        <div class="container">
+            <h1 class="display-4 fw-bold">Event Painting Sessions</h1>
+            <p class="lead">Create unforgettable memories with guided painting experiences for any occasion</p>
+        </div>
+    </section>
+
+    <!-- Event Types -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-5 fw-bold mb-3">Perfect for Any Occasion</h2>
+                <p class="lead text-muted">From intimate gatherings to large celebrations, we bring the art studio to you</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3">
+                    <div class="card h-100">
+                        <img src="https://images.pexels.com/photos/1190298/pexels-photo-1190298.jpeg?auto=compress&cs=tinysrgb&w=500"
+                             class="card-img-top" style="height: 200px; object-fit: cover;" alt="Birthday Parties">
+                        <div class="card-body">
+                            <h5 class="card-title">Birthday Parties</h5>
+                            <p class="card-text">Celebrate with colorful painting sessions that create lasting memories</p>
+                            <ul class="list-unstyled small">
+                                <li><i class="bi bi-check text-success me-1"></i>Custom birthday themes</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Age-appropriate activities</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Take-home artwork</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card h-100">
+                        <img src="https://images.pexels.com/photos/1024993/pexels-photo-1024993.jpeg?auto=compress&cs=tinysrgb&w=500"
+                             class="card-img-top" style="height: 200px; object-fit: cover;" alt="Wedding Events">
+                        <div class="card-body">
+                            <h5 class="card-title">Wedding Events</h5>
+                            <p class="card-text">Elegant painting experiences for bridal showers and wedding celebrations</p>
+                            <ul class="list-unstyled small">
+                                <li><i class="bi bi-check text-success me-1"></i>Romantic themes</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Couple painting sessions</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Wedding keepsakes</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card h-100">
+                        <img src="https://images.pexels.com/photos/3184291/pexels-photo-3184291.jpeg?auto=compress&cs=tinysrgb&w=500"
+                             class="card-img-top" style="height: 200px; object-fit: cover;" alt="Corporate Events">
+                        <div class="card-body">
+                            <h5 class="card-title">Corporate Events</h5>
+                            <p class="card-text">Team building activities that inspire creativity and collaboration</p>
+                            <ul class="list-unstyled small">
+                                <li><i class="bi bi-check text-success me-1"></i>Team building focus</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Professional setting</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Group activities</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="card h-100">
+                        <img src="https://images.pexels.com/photos/1181406/pexels-photo-1181406.jpeg?auto=compress&cs=tinysrgb&w=500"
+                             class="card-img-top" style="height: 200px; object-fit: cover;" alt="Private Parties">
+                        <div class="card-body">
+                            <h5 class="card-title">Private Parties</h5>
+                            <p class="card-text">Intimate gatherings with personalized painting experiences</p>
+                            <ul class="list-unstyled small">
+                                <li><i class="bi bi-check text-success me-1"></i>Customized themes</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Small group focus</li>
+                                <li><i class="bi bi-check text-success me-1"></i>Personal attention</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="py-5">
+        <div class="container">
+            <div class="text-center mb-5">
+                <h2 class="display-5 fw-bold mb-3">How It Works</h2>
+                <p class="lead text-muted">Simple steps to create your perfect painting event</p>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-md-6 col-lg-3 text-center">
+                    <div class="feature-icon">
+                        <i class="bi bi-calendar-event"></i>
+                    </div>
+                    <h5 class="fw-bold mb-3">Book Your Event</h5>
+                    <p class="text-muted">Fill out our booking form with your event details and preferences</p>
+                </div>
+                <div class="col-md-6 col-lg-3 text-center">
+                    <div class="feature-icon">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <h5 class="fw-bold mb-3">Consultation</h5>
+                    <p class="text-muted">We'll contact you within 24 hours to discuss your vision and finalize details</p>
+                </div>
+                <div class="col-md-6 col-lg-3 text-center">
+                    <div class="feature-icon">
+                        <i class="bi bi-geo-alt"></i>
+                    </div>
+                    <h5 class="fw-bold mb-3">Event Setup</h5>
+                    <p class="text-muted">We arrive at your location with all supplies and set up the painting station</p>
+                </div>
+                <div class="col-md-6 col-lg-3 text-center">
+                    <div class="feature-icon">
+                        <i class="bi bi-brush"></i>
+                    </div>
+                    <h5 class="fw-bold mb-3">Paint & Enjoy</h5>
+                    <p class="text-muted">Guided painting session with professional instruction and lots of fun</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Booking Form -->
+    <section class="py-5 bg-light">
+        <div class="container">
+            <div class="row justify-content-center">
+                <div class="col-lg-8">
+                    <div class="card shadow">
+                        <div class="card-body p-5">
+                            <div class="text-center mb-4">
+                                <h2 class="fw-bold mb-3">Book Your Event</h2>
+                                <p class="text-muted">Ready to create something beautiful? Fill out the form below and we'll get back to you soon!</p>
+                            </div>
+
+                            <form th:action="@{/bookings/submit}" th:object="${bookingRequest}" method="post">
+                                <!-- Customer Information -->
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label for="customerName" class="form-label">Full Name *</label>
+                                        <input type="text" class="form-control" id="customerName"
+                                               th:field="*{customerName}" placeholder="Enter your full name">
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('customerName')}" th:errors="*{customerName}"></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="customerEmail" class="form-label">Email Address *</label>
+                                        <input type="email" class="form-control" id="customerEmail"
+                                               th:field="*{customerEmail}" placeholder="Enter your email">
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('customerEmail')}" th:errors="*{customerEmail}"></div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <label for="customerPhone" class="form-label">Phone Number *</label>
+                                    <input type="tel" class="form-control" id="customerPhone"
+                                           th:field="*{customerPhone}" placeholder="Enter your phone number">
+                                    <div class="text-danger small" th:if="${#fields.hasErrors('customerPhone')}" th:errors="*{customerPhone}"></div>
+                                </div>
+
+                                <!-- Event Details -->
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label for="eventType" class="form-label">Event Type *</label>
+                                        <select class="form-select" id="eventType" th:field="*{eventType}">
+                                            <option value="">Select event type</option>
+                                            <option th:each="type : ${eventTypes}"
+                                                    th:value="${type}"
+                                                    th:text="${#strings.capitalize(#strings.toLowerCase(type))}">Event Type</option>
+                                        </select>
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('eventType')}" th:errors="*{eventType}"></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="eventDate" class="form-label">Event Date *</label>
+                                        <input type="date" class="form-control" id="eventDate"
+                                               th:field="*{eventDate}" th:min="${#temporals.format(#temporals.createNow(), 'yyyy-MM-dd')}">
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('eventDate')}" th:errors="*{eventDate}"></div>
+                                    </div>
+                                </div>
+
+                                <div class="row g-3 mb-4">
+                                    <div class="col-md-6">
+                                        <label for="guestCount" class="form-label">Number of Guests *</label>
+                                        <input type="number" class="form-control" id="guestCount"
+                                               th:field="*{guestCount}" min="1" placeholder="Enter number of guests">
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('guestCount')}" th:errors="*{guestCount}"></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label for="location" class="form-label">Event Location *</label>
+                                        <input type="text" class="form-control" id="location"
+                                               th:field="*{location}" placeholder="Enter event location">
+                                        <div class="text-danger small" th:if="${#fields.hasErrors('location')}" th:errors="*{location}"></div>
+                                    </div>
+                                </div>
+
+                                <!-- Special Requests -->
+                                <div class="mb-4">
+                                    <label for="specialRequests" class="form-label">Special Requests (Optional)</label>
+                                    <textarea class="form-control" id="specialRequests" rows="4"
+                                              th:field="*{specialRequests}"
+                                              placeholder="Any special requests, themes, or additional information..."></textarea>
+                                    <div class="text-danger small" th:if="${#fields.hasErrors('specialRequests')}" th:errors="*{specialRequests}"></div>
+                                </div>
+
+                                <!-- Pricing Estimate -->
+                                <div class="card bg-primary bg-opacity-10 border-primary mb-4" id="pricingEstimate" style="display: none;">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Estimated Pricing</h5>
+                                        <div class="row">
+                                            <div class="col-6">
+                                                <div class="d-flex justify-content-between">
+                                                    <span>Base Event Fee:</span>
+                                                    <span>$200.00</span>
+                                                </div>
+                                                <div class="d-flex justify-content-between">
+                                                    <span>Per Guest (<span id="guestCountDisplay">0</span> guests):</span>
+                                                    <span id="guestCostDisplay">$0.00</span>
+                                                </div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div class="d-flex justify-content-between fw-bold border-top pt-2">
+                                                    <span>Estimated Total:</span>
+                                                    <span class="text-primary" id="totalCostDisplay">$200.00</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">* Final pricing may vary based on specific requirements and location</small>
+                                    </div>
+                                </div>
+
+                                <!-- Submit Button -->
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary btn-lg">
+                                        <i class="bi bi-calendar-check me-2"></i>Submit Booking Request
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Info -->
+    <section class="py-5">
+        <div class="container text-center">
+            <h2 class="display-5 fw-bold mb-4">Transparent Pricing</h2>
+            <div class="card mx-auto" style="max-width: 400px;">
+                <div class="card-body p-4">
+                    <div class="display-4 text-primary fw-bold mb-2">$200</div>
+                    <div class="text-muted mb-3">Base Event Fee</div>
+                    <div class="display-6 text-primary fw-bold mb-2">+ $15</div>
+                    <div class="text-muted mb-4">Per Guest</div>
+                    <small class="text-muted">Includes all supplies, setup, instruction, and cleanup</small>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // Calculate pricing estimate
+        document.getElementById('guestCount').addEventListener('input', function() {
+            const guestCount = parseInt(this.value) || 0;
+            const basePrice = 200;
+            const pricePerGuest = 15;
+            const totalPrice = basePrice + (guestCount * pricePerGuest);
+
+            if (guestCount > 0) {
+                document.getElementById('pricingEstimate').style.display = 'block';
+                document.getElementById('guestCountDisplay').textContent = guestCount;
+                document.getElementById('guestCostDisplay').textContent = '$' + (guestCount * pricePerGuest).toFixed(2);
+                document.getElementById('totalCostDisplay').textContent = '$' + totalPrice.toFixed(2);
+            } else {
+                document.getElementById('pricingEstimate').style.display = 'none';
+            }
+        });
+    </script>
+</div>
+</body>
+</html>

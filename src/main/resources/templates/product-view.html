@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head>
+    <title th:text="${product.title} + ' - Artspiration by Aqsa'">Product Details - Artspiration by Aqsa</title>
+    <meta name="description" th:content="${product.description}">
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="container py-5">
+        <div class="row">
+            <!-- Product Image -->
+            <div class="col-lg-6 mb-4">
+                <div class="product-image-container">
+                    <img th:src="${product.displayImageUrl}"
+                         th:alt="${product.title}"
+                         class="img-fluid rounded shadow"
+                         style="width: 100%; height: auto; max-height: 600px; object-fit: cover;"
+                         onerror="this.src='/images/no-image.png'; this.onerror=null;">
+
+                    <!-- Category Badge -->
+                    <div class="position-absolute top-0 end-0 m-3">
+                        <span class="badge bg-primary fs-6"
+                              th:text="${#strings.capitalize(#strings.toLowerCase(product.category))}">Category</span>
+                    </div>
+
+                    <!-- Availability Badge -->
+                    <div th:if="${!product.isAvailable}" class="position-absolute top-50 start-50 translate-middle">
+                        <span class="badge bg-danger fs-3">Sold Out</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Product Details -->
+            <div class="col-lg-6">
+                <div class="product-details">
+                    <!-- Back to Gallery Link -->
+                    <nav aria-label="breadcrumb" class="mb-3">
+                        <ol class="breadcrumb">
+                            <li class="breadcrumb-item"><a href="/">Home</a></li>
+                            <li class="breadcrumb-item"><a href="/products/gallery">Gallery</a></li>
+                            <li class="breadcrumb-item active" aria-current="page" th:text="${product.title}">Product</li>
+                        </ol>
+                    </nav>
+
+                    <!-- Product Title -->
+                    <h1 class="display-5 fw-bold mb-3" th:text="${product.title}">Product Title</h1>
+
+                    <!-- Price -->
+                    <div class="price-section mb-4">
+                        <span class="h2 text-primary fw-bold"
+                              th:text="'$' + ${#numbers.formatDecimal(product.price, 1, 2)}">$0.00</span>
+                        <span th:if="${product.isAvailable}" class="badge bg-success ms-2">Available</span>
+                        <span th:if="${!product.isAvailable}" class="badge bg-danger ms-2">Sold Out</span>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="product-description mb-4">
+                        <h5>Description</h5>
+                        <p class="text-muted" th:text="${product.description}">Product description goes here...</p>
+                    </div>
+
+                    <!-- Product Specifications -->
+                    <div class="product-specs mb-4" th:if="${product.dimensions != null || product.materials != null}">
+                        <h5>Specifications</h5>
+                        <div class="row">
+                            <div class="col-md-6" th:if="${product.dimensions != null && !#strings.isEmpty(product.dimensions)}">
+                                <strong>Dimensions:</strong><br>
+                                <span class="text-muted" th:text="${product.dimensions}">16x20 inches</span>
+                            </div>
+                            <div class="col-md-6" th:if="${product.materials != null && !#strings.isEmpty(product.materials)}">
+                                <strong>Materials:</strong><br>
+                                <span class="text-muted" th:text="${product.materials}">Ink on paper</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="action-buttons">
+                        <div class="d-flex flex-wrap gap-3">
+                            <!-- Purchase Button
+                            <a th:if="${product.isAvailable}"
+                               th:href="@{/orders/create/{id}(id=${product.id})}"
+                               class="btn btn-primary btn-lg">
+                                <i class="bi bi-cart-plus me-2"></i>Purchase This Artwork
+                            </a>-->
+
+                            <!-- Sold Out Button -->
+                            <button th:if="${!product.isAvailable}"
+                                    class="btn btn-secondary btn-lg" disabled>
+                                <i class="bi bi-cart-x me-2"></i>Currently Unavailable
+                            </button>
+
+                            <!-- Add to Cart Button -->
+                            <button th:if="${product.isAvailable}"
+                                    class="btn btn-primary btn-lg btn-add-to-cart"
+                                    th:data-product-id="${product.id}"
+                                    onclick="addToCart(this.dataset.productId, this)">
+                                <i class="bi bi-cart-plus me-2"></i>Add to Cart
+                            </button>
+
+                            <!-- Back to Gallery -->
+                            <a href="/products/gallery" class="btn btn-outline-primary btn-lg">
+                                <i class="bi bi-arrow-left me-2"></i>Back to Gallery
+                            </a>
+
+                            <!-- Custom Request Button -->
+                            <a href="/custom-request" class="btn btn-outline-success btn-lg">
+                                <i class="bi bi-palette me-2"></i>Request Custom Art
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Additional Info -->
+                    <div class="additional-info mt-5">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="info-card p-3 border rounded">
+                                    <h6><i class="bi bi-truck me-2"></i>Shipping</h6>
+                                    <small class="text-muted">
+                                        Carefully packaged and shipped with tracking.
+                                        Local delivery available in the Chicago area.
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="info-card p-3 border rounded">
+                                    <h6><i class="bi bi-shield-check me-2"></i>Authenticity</h6>
+                                    <small class="text-muted">
+                                        Each piece is an original artwork created by Aqsa.
+                                        Certificate of authenticity included.
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Related Products Section -->
+        <div class="related-products mt-5">
+            <h3 class="mb-4">You Might Also Like</h3>
+            <div class="row">
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4 border rounded">
+                        <i class="bi bi-palette display-4 text-muted mb-3"></i>
+                        <h5>Custom Artwork</h5>
+                        <p class="text-muted">Commission a personalized piece</p>
+                        <a href="/custom-request" class="btn btn-outline-primary">Learn More</a>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4 border rounded">
+                        <i class="bi bi-calendar-event display-4 text-muted mb-3"></i>
+                        <h5>Paint & Sip Events</h5>
+                        <p class="text-muted">Join our creative workshops</p>
+                        <a href="/bookings/events" class="btn btn-outline-primary">Book Event</a>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4 border rounded">
+                        <i class="bi bi-images display-4 text-muted mb-3"></i>
+                        <h5>Browse Gallery</h5>
+                        <p class="text-muted">Explore more artwork</p>
+                        <a href="/products/gallery" class="btn btn-outline-primary">View All</a>
+                    </div>
+                </div>
+                <div class="col-md-6 col-lg-3">
+                    <div class="text-center p-4 border rounded">
+                        <i class="bi bi-envelope display-4 text-muted mb-3"></i>
+                        <h5>Contact Artist</h5>
+                        <p class="text-muted">Have questions?</p>
+                        <a href="/contact" class="btn btn-outline-primary">Get in Touch</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .product-image-container {
+        position: relative;
+        overflow: hidden;
+        border-radius: 0.5rem;
+    }
+
+    .product-image-container img {
+        transition: transform 0.3s ease;
+    }
+
+    .product-image-container:hover img {
+        transform: scale(1.05);
+    }
+
+    .product-details h5 {
+        color: #2c3e50;
+        font-weight: 600;
+    }
+
+    .price-section {
+        padding: 1rem 0;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .info-card {
+        transition: transform 0.2s ease;
+    }
+
+    .info-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    .action-buttons .btn {
+        min-width: 200px;
+    }
+
+    @media (max-width: 768px) {
+        .action-buttons .btn {
+            min-width: 100%;
+            margin-bottom: 0.5rem;
+        }
+    }
+</style>
+</body>
+</html>

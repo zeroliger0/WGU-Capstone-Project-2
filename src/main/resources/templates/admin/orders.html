@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<div layout:fragment="content">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h1 th:text="${pageTitle} ?: 'Orders'">Orders</h1>
+        <a class="btn btn-outline-secondary" th:href="@{/admin}">Back to Dashboard</a>
+    </div>
+
+    <table class="table table-striped align-middle">
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Customer</th>
+            <th>Status</th>
+            <th>Total</th>
+            <th>Created</th>
+            <th class="text-end">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="order : ${orders}">
+            <td th:text="${order.id}">1</td>
+            <td>
+                <div th:text="${order.customerName}">Jane Doe</div>
+                <small class="text-muted" th:text="${order.customerEmail}">jane@example.com</small>
+                <div><small th:text="${order.customerPhone}">555-5555</small></div>
+            </td>
+            <td th:text="${order.status}">PENDING</td>
+            <td th:text="${order.totalAmount}">99.00</td>
+            <td th:text="${order.createdAt != null ? #temporals.format(order.createdAt, 'MMM dd, yyyy HH:mm') : '—'}">Aug 16, 2025 15:31</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" th:href="@{|/admin/orders/${order.id}|}">View</a>
+
+                <button type="button"
+                        class="btn btn-sm btn-outline-success confirm-order-btn"
+                        th:if="${order.status.name() == 'PENDING'}"
+                        th:data-order-id="${order.id}"
+                        th:data-customer-name="${order.customerName}"
+                        title="Confirm Order">
+                    <i class="bi bi-check-lg"></i>
+                </button>
+
+                <form id="deleteOrderForm"
+                      th:action="@{'/admin/orders/' + ${order.id} + '/delete'}"
+                      method="post">
+                    <button type="submit" class="btn btn-danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        <tr th:if="${#lists.isEmpty(orders)}">
+            <td colspan="6" class="text-center text-muted p-4">No orders yet.</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <!-- Hidden forms for actions -->
+    <form id="confirmForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+
+    <form id="deleteForm" method="post" style="display:none">
+        <input type="hidden" name="_csrf" th:value="${_csrf.token}" th:if="${_csrf}">
+    </form>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Confirm order buttons
+            document.querySelectorAll('.confirm-order-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-order-id');
+                    const customerName = this.getAttribute('data-customer-name');
+
+                    const message = `Confirm order for ${customerName}?\n\nThis will send a confirmation email to the customer.`;
+
+                    if (confirm(message)) {
+                        const form = document.getElementById('confirmForm');
+                        form.action = `/admin/orders/confirm/${id}`;
+                        form.submit();
+                    }
+                });
+            });
+
+            // Delete order buttons
+            document.querySelectorAll('.delete-order-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const id = this.getAttribute('data-order-id');
+                    const customerName = this.getAttribute('data-customer-name');
+
+                    const message = `Are you sure you want to delete ${customerName}'s order?\n\nThis action cannot be undone.`;
+
+                    if (confirm(message)) {
+                        const form = document.getElementById('deleteForm');
+                        form.action = `/admin/orders/${id}/delete`;
+                        form.submit();
+                    }
+                });
+            });
+        });
+    </script>
+</div>
+</html>
